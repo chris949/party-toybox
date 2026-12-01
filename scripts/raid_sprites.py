@@ -7,6 +7,8 @@
       行の中の絵を、左から 1, 2, 3 … と数えて、どの動きの何コマ目に使うかを、下の KINDS に書いてある。
 出力：public/raid/sd/{種類}_{動き}{番号}.png と、raid/src/sd-manifest.json の書き換え（味方の攻撃エフェクト fx は、前のものを残す）。
       コボルトは、ゲームの中の3体目のザコ（内部の名前は orc）の絵として使う。
+※ いまのスライム・ゴブリン・オークの絵は、scripts/raid_sprite_row.py で別の絵から切り出したもの。
+   このスクリプトを流し直すと、その3体が古い絵に戻るので、流したあとに raid_sprite_row.py も流し直す。
 """
 import json
 import sys
