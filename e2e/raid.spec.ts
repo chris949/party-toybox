@@ -23,7 +23,7 @@ test('ダイスレイドを2人で始めて、盤面で操作できる', async (
   await guest.getByRole('button', { name: 'この部屋に参加する' }).click();
   await expect(host.getByText('参加者 2/10')).toBeVisible({ timeout: 20_000 });
 
-  await host.getByRole('button', { name: 'ダイスレイド' }).click();
+  await host.getByRole('button', { name: 'ダイスレイド', exact: true }).click();
   // 職業は、各自がロビーで選べて、相手にも見える
   await expect(guest.getByText('あなたの職業')).toBeVisible();
   await guest.locator('.raid-class', { hasText: '弓兵' }).click();

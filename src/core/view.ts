@@ -20,9 +20,11 @@ import { bombView, type BombView } from '../modes/bomb/view';
 import type { RelayPhase, RelayState } from '../modes/relay/rules';
 import { relayView, type RelayView } from '../modes/relay/view';
 import type { RaidMode, RaidPhase } from '../modes/raid/rules';
+import type { VsPhase } from '../modes/raidvs/rules';
+import { raidVsView, type RaidVsView } from '../modes/raidvs/view';
 import { raidView, type RaidView } from '../modes/raid/view';
 
-export type ViewPhase = 'lobby' | TierPhase | FivePhase | FatePhase | HaikuPhase | BluffPhase | BouquetPhase | BlendPhase | BombPhase | RelayPhase | RaidPhase;
+export type ViewPhase = 'lobby' | TierPhase | FivePhase | FatePhase | HaikuPhase | BluffPhase | BouquetPhase | BlendPhase | BombPhase | RelayPhase | RaidPhase | VsPhase;
 
 export interface PlayerSummary {
   id: string;
@@ -38,6 +40,7 @@ export interface PlayerSummary {
   bouquetWords: number; // ワードブーケの、持ち寄りの言葉の数
   blendLines: number;   // まぎれろ！の、持ち寄りのセリフの数
   raidClass: string | null; // ダイスレイドで選んだ職業（選んでいなければ null）
+  vsBoss: string | null;    // ダイスレイドVS で、魔王に立候補して選んだ見た目（していなければ null）
   chara: number;    // キャラクターの番号
   editing: boolean; // ロビーでお題を編集中か
   bot: boolean;     // CPU の参加者か
@@ -93,6 +96,7 @@ export interface PlayerView {
   bomb: BombView | null;   // 爆弾まわしのとき
   relay: RelayView | null; // スタンプ伝言のとき
   raid: RaidView | null;   // ダイスレイドのとき
+  raidvs: RaidVsView | null; // ダイスレイドVS のとき
 }
 
 export function viewFor(room: RoomState, id: string, now: number): PlayerView {
@@ -142,7 +146,7 @@ export function viewFor(room: RoomState, id: string, now: number): PlayerView {
     players: room.players.map(p => ({
       id: p.id, name: p.name, score: p.score, online: p.online, version: p.version,
       topics: room.topicsBy[p.id]?.length ?? 0, fives: room.fivesBy[p.id]?.length ?? 0,
-      fates: room.fatesBy[p.id]?.length ?? 0, haikus: room.haikusBy[p.id]?.length ?? 0, bouquets: room.bouquetsBy[p.id]?.length ?? 0, bouquetWords: room.bouquetWordsBy[p.id]?.length ?? 0, blendLines: room.blendLinesBy[p.id]?.length ?? 0, raidClass: room.raidClassBy[p.id] ?? null, chara: p.chara, editing: !!p.editing, bot: !!p.bot,
+      fates: room.fatesBy[p.id]?.length ?? 0, haikus: room.haikusBy[p.id]?.length ?? 0, bouquets: room.bouquetsBy[p.id]?.length ?? 0, bouquetWords: room.bouquetWordsBy[p.id]?.length ?? 0, blendLines: room.blendLinesBy[p.id]?.length ?? 0, raidClass: room.raidClassBy[p.id] ?? null, vsBoss: room.vsBossBy[p.id] ?? null, chara: p.chara, editing: !!p.editing, bot: !!p.bot,
       done: rl ? (rl.phase === 'work' && rl.ring.includes(p.id) ? p.id in rl.drafts : null)
         : bm ? null
         : bd ? (bd.phase === 'hide' && p.id !== bd.hiderId && p.online ? !(bd.ammo[p.id] > 0) : null)
@@ -156,8 +160,8 @@ export function viewFor(room: RoomState, id: string, now: number): PlayerView {
     timeLeft: deadline ? Math.max(0, deadline - now) : null,
     myTopic: g?.assign[id] ?? null,
     myRank: g?.ranks[id] ?? null,
-    round: room.game?.kind === 'raid' ? room.game.game.round : rl ? (rl.phase === 'work' ? rl.step : rl.show?.idx ?? 0) : bm ? bm.round : bd ? bd.round : bq ? bq.round : bl ? bl.round : h ? (h.phase === 'write' ? h.step : h.show?.idx ?? 0) : g?.round ?? f?.round ?? d?.round ?? 0,
-    rounds: room.game?.kind === 'raid' ? room.game.game.config.maxRounds : rl ? (rl.phase === 'work' ? rl.steps : rl.books.length) : bm ? bm.rounds : bd ? bd.ring.length : bq ? totalRounds(bq) : bl ? bl.rounds : h ? (h.phase === 'write' ? h.steps : h.sheets.length) : g?.order.length ?? f?.rounds.length ?? d?.deck.length ?? 0,
+    round: room.game?.kind === 'raidvs' ? room.game.game.round : room.game?.kind === 'raid' ? room.game.game.round : rl ? (rl.phase === 'work' ? rl.step : rl.show?.idx ?? 0) : bm ? bm.round : bd ? bd.round : bq ? bq.round : bl ? bl.round : h ? (h.phase === 'write' ? h.step : h.show?.idx ?? 0) : g?.round ?? f?.round ?? d?.round ?? 0,
+    rounds: room.game?.kind === 'raidvs' ? room.game.game.prepRounds + room.game.game.battleRounds : room.game?.kind === 'raid' ? room.game.game.config.maxRounds : rl ? (rl.phase === 'work' ? rl.steps : rl.books.length) : bm ? bm.rounds : bd ? bd.ring.length : bq ? totalRounds(bq) : bl ? bl.rounds : h ? (h.phase === 'write' ? h.steps : h.sheets.length) : g?.order.length ?? f?.rounds.length ?? d?.deck.length ?? 0,
     target: g && tgt ? { id: tgt, name: nameOf(tgt), topic: g.assign[tgt] } : null,
     myGuess: g?.guesses[id] ?? null,
     reveal: g?.phase === 'reveal' ? g.reveal : null,
@@ -170,5 +174,6 @@ export function viewFor(room: RoomState, id: string, now: number): PlayerView {
     bomb: bm ? bombView(bm, now) : null,
     relay: rl ? relayView(rl, id) : null,
     raid: room.game?.kind === 'raid' ? raidView(room.game, id) : null,
+    raidvs: room.game?.kind === 'raidvs' ? raidVsView(room, room.game, id, now) : null,
   };
 }

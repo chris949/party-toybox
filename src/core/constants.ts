@@ -99,3 +99,10 @@ export const RAID_SEATS = 4;                        // 席の数（人が座ら�
 export const RAID_CPU_MS = 700;                     // CPU の席が、一手を進めるまでの間
 export const RAID_MODES = ['quick', 'standard'] as const; // 長さ：クイック（約10分）／スタンダード（15〜20分）
 export const DEFAULT_RAID_MODE = 'quick';
+
+// ダイスレイドVS（src/modes/raidvs/README.md の19章）。長さは、ダイスレイドと同じ設定（raidMode）を使う
+export const VS_SEATS = 4;                          // 席の数（魔王1・勇者3。人が座らない席は、CPU が埋める）
+export const VS_PLAN_MS = 20_000;                   // 全員が計画を決める時間
+export const VS_SHOW_MS = 2_500;                    // 解決の演出の長さ（基本）
+export const VS_SHOW_PER_EVENT_MS = 700;            // 起きたこと1つあたりに足す長さ
+export const VS_SHOW_MAX_MS = 14_000;               // 演出の長さの上限

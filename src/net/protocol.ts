@@ -11,6 +11,8 @@ import type { BombView } from '../modes/bomb/view';
 import type { RelayItem, RelayView } from '../modes/relay/view';
 import type { RaidView } from '../modes/raid/view';
 import { sanitizeRaidAction } from '../modes/raid/actions';
+import type { RaidVsView } from '../modes/raidvs/view';
+import { sanitizeLook, sanitizeVsPlan } from '../modes/raidvs/actions';
 import { sanitizeStamps } from '../modes/relay/stamps';
 import { BOUQUET_ALL_HANDS, DEFAULT_BOUQUET_ALL_HAND, BOUQUET_HANDS, DEFAULT_BOUQUET_HAND, BOUQUET_GOALS, BOUQUET_TIMES, DEFAULT_BOUQUET_TIME } from '../core/constants';
 import { DEFAULT_RELAY_TIME, RELAY_TEXT_MAX, RELAY_TIMES, BOMB_FUSES, BOMB_ROUNDS, DEFAULT_BOMB_FUSE, DEFAULT_BOMB_ROUNDS, BLEND_AMMOS, DEFAULT_BLEND_AMMO, BLEND_CROWDS, BLEND_TIMES, BLUFF_TIMES, DEFAULT_BLEND_CROWD, DEFAULT_BLEND_TIME, DEFAULT_BLUFF_TIME } from '../core/constants';
@@ -66,6 +68,9 @@ export function parseAction(m: any): Action | null {
     case 'raidClass': return typeof m.classId === 'string' ? { t: 'raidClass', classId: m.classId as never } : null; // 知らない職業は、ルールの側で捨てる
     case 'raidMode': return m.mode === 'quick' || m.mode === 'standard' ? { t: 'raidMode', mode: m.mode } : null;
     case 'raidAct': { const action = sanitizeRaidAction(m.action); return Number.isInteger(m.seq) && action ? { t: 'raidAct', seq: m.seq, action } : null; }
+    case 'vsBoss': { const look = sanitizeLook(m.look); return look === undefined ? null : { t: 'vsBoss', look }; }
+    case 'vsPlan': { const plan = sanitizeVsPlan(m.plan); return plan ? { t: 'vsPlan', plan } : null; }
+    case 'vsPeek': return Number.isInteger(m.target) && m.target >= 0 && m.target < 4 ? { t: 'vsPeek', target: m.target } : null;
     case 'relayTime': return Number.isInteger(m.sec) ? { t: 'relayTime', sec: m.sec } : null;
     case 'relayDraw': return Number.isInteger(m.step) && Array.isArray(m.stamps) ? { t: 'relayDraw', step: m.step, stamps: sanitizeStamps(m.stamps) } : null;
     case 'relayGuess': return Number.isInteger(m.step) && typeof m.text === 'string' ? { t: 'relayGuess', step: m.step, text: m.text.slice(0, RELAY_TEXT_MAX * 2) } : null;
@@ -136,7 +141,7 @@ export function normalizeView(s: any): PlayerView {
     me: str(s.me),
     players: (Array.isArray(s.players) ? s.players : []).map((p: any) => ({
       id: str(p.id), name: str(p.name), score: int(p.score), online: p.online !== false, version: str(p.version),
-      topics: int(p.topics), fives: int(p.fives), fates: int(p.fates), haikus: int(p.haikus), bouquets: int(p.bouquets), bouquetWords: int(p.bouquetWords), blendLines: int(p.blendLines), raidClass: typeof p.raidClass === 'string' ? p.raidClass : null, chara: Math.max(0, int(p.chara)), editing: p.editing === true, bot: p.bot === true, done: p.done === true ? true : p.done === false ? false : null,
+      topics: int(p.topics), fives: int(p.fives), fates: int(p.fates), haikus: int(p.haikus), bouquets: int(p.bouquets), bouquetWords: int(p.bouquetWords), blendLines: int(p.blendLines), raidClass: typeof p.raidClass === 'string' ? p.raidClass : null, vsBoss: typeof p.vsBoss === 'string' ? p.vsBoss : null, chara: Math.max(0, int(p.chara)), editing: p.editing === true, bot: p.bot === true, done: p.done === true ? true : p.done === false ? false : null,
     })),
     startError: s.startError == null ? null : str(s.startError),
     timeLeft: s.timeLeft == null ? null : int(s.timeLeft),
@@ -162,6 +167,8 @@ export function normalizeView(s: any): PlayerView {
     relay: s.relay ? normalizeRelay(s.relay) : null,
     // ダイスレイドの中身は、入れ子が深いので、形だけ確かめてそのまま使う（ホストは、部屋を作った友人。docs/spec.md の 7.5）
     raid: s.raid && typeof s.raid.game === 'object' && Array.isArray(s.raid.game?.players) ? s.raid as RaidView : null,
+    // ダイスレイドVS も、形だけ確かめてそのまま使う（ダイスレイドと同じ理由）
+    raidvs: s.raidvs && typeof s.raidvs.game === 'object' && Array.isArray(s.raidvs.game?.heroes) && Array.isArray(s.raidvs.events) ? s.raidvs as RaidVsView : null,
   };
 }
 
