@@ -20,6 +20,16 @@ interface BoardSd {
 const TW = 104;
 const TH = 52;
 const DEPTH = 14;
+/**
+ * マスとマスの間隔（1マスの大きさの何倍の幅で並べるか）。台どうしを離して、
+ * コマ・ザコ・予告の赤が隣のマスのものと重ならないようにする（README 18.8）
+ */
+const SPREAD = 1.9;
+/** マスの台の大きさ。コマ3つとザコ1体が横に並べる大きさにする */
+const PAD_W = TW * 0.88;
+const PAD_H = TH * 0.88;
+/** 同じマスのザコを、コマの右に置くときのずれ */
+const ENEMY_DX = 30;
 
 export const PLAYER_COLORS = [0x5da9ff, 0xff7a6b, 0x7ee08a, 0xffd25d];
 
@@ -38,9 +48,16 @@ const TILE_COLORS: Record<TileType, number> = {
   ambush: 0xb03040,
 };
 
-const OFFSETS = [
-  [0, 0], [-18, -6], [18, -6], [0, -14], [-18, 8], [18, 8],
-];
+/**
+ * 同じマスにいるコマの並べ方（そのマスにいる人数ごと）。台の上で横に並べて、重ならないようにする。
+ * 奥（y が小さい）のコマを少し上に置き、手前のコマに隠れすぎないようにする
+ */
+const OFFSETS: Record<number, [number, number][]> = {
+  1: [[0, 0]],
+  2: [[-20, 0], [20, 0]],
+  3: [[-30, 3], [0, -8], [30, 3]],
+  4: [[-30, 5], [-11, -9], [11, 9], [30, -5]],
+};
 
 /** ボード上でのSDの高さ（足元から頭まで） */
 function SDH(key: SdKey): number {
@@ -49,7 +66,7 @@ function SDH(key: SdKey): number {
 }
 
 export function iso(x: number, y: number): { x: number; y: number } {
-  return { x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) };
+  return { x: (x - y) * (TW * SPREAD / 2), y: (x + y) * (TH * SPREAD / 2) };
 }
 
 function shade(color: number, f: number): number {
@@ -195,8 +212,8 @@ export class BoardScene extends Phaser.Scene {
   private fitCamera() {
     const w = this.scale.width;
     const h = this.scale.height;
-    const boardW = TW * 7 + 40;
-    const boardH = TH * 7 + 180;
+    const boardW = TW * SPREAD * 7 + 40;
+    const boardH = TH * SPREAD * 7 + 180;
     this.narrow = w < 900;
     // PCでは左右のパネル、スマホでは上下のパネルを避ける
     const availW = this.narrow ? w : w - 540;
@@ -256,7 +273,7 @@ export class BoardScene extends Phaser.Scene {
     const c = iso(3, 3);
     for (let i = 8; i > 0; i--) {
       g.fillStyle(0x2a2150, 0.08);
-      g.fillEllipse(c.x, c.y + 20, TW * 4 * (i / 4), TH * 4 * (i / 4));
+      g.fillEllipse(c.x, c.y + 20, TW * SPREAD * 4 * (i / 4), TH * SPREAD * 4 * (i / 4));
     }
     // 星
     const rnd = new Phaser.Math.RandomDataGenerator(['dice-raid']);
@@ -279,7 +296,7 @@ export class BoardScene extends Phaser.Scene {
 
   /** 丸いマスの形（斜めから見た円＝楕円） */
   private disc(g: Phaser.GameObjects.Graphics, cx: number, cy: number, scale = 1) {
-    g.fillEllipse(cx, cy, TW * 0.74 * scale, TH * 0.74 * scale);
+    g.fillEllipse(cx, cy, PAD_W * scale, PAD_H * scale);
   }
 
   /**
@@ -290,7 +307,8 @@ export class BoardScene extends Phaser.Scene {
     const bg = ASSETS.boardBackground;
     const center = iso(3, 3);
     const tex = this.textures.get('board_bg').getSourceImage() as HTMLImageElement;
-    this.add.image(center.x, center.y, 'board_bg').setOrigin(bg.centerX / tex.width, bg.centerY / tex.height).setDepth(-6);
+    // マスを離した分だけ、部屋の絵も広げる（床の外にマスがはみ出さないように）
+    this.add.image(center.x, center.y, 'board_bg').setOrigin(bg.centerX / tex.width, bg.centerY / tex.height).setScale(SPREAD * 0.8).setDepth(-6);
     // 道（マス同士のつながり）
     const road = this.add.graphics().setDepth(-4);
     const drawn = new Set<string>();
@@ -313,8 +331,8 @@ export class BoardScene extends Phaser.Scene {
       const { x, y } = iso(t.x, t.y);
       const g = this.add.graphics().setDepth((t.x + t.y) * 10);
       const base = TILE_COLORS[t.type];
-      const w = TW * 0.74;
-      const h = TH * 0.74;
+      const w = PAD_W;
+      const h = PAD_H;
       g.fillStyle(0x000000, 0.35);
       g.fillEllipse(x, y + DEPTH + 4, w + 6, h + 4);
       g.fillStyle(shade(base, 0.4), 1);
@@ -407,7 +425,7 @@ export class BoardScene extends Phaser.Scene {
       (c.list[5] as Phaser.GameObjects.Rectangle).width = 60 * Math.max(0, e.hp) / e.maxHp;
       const t = BOARD.tiles[e.tile];
       const p = iso(t.x, t.y);
-      c.setPosition(p.x + 22, p.y - 4).setDepth((t.x + t.y) * 10 + 4);
+      c.setPosition(p.x + ENEMY_DX, p.y - 4).setDepth((t.x + t.y) * 10 + 4);
     }
     // プレイヤー
     const byTile = new Map<number, number[]>();
@@ -435,10 +453,12 @@ export class BoardScene extends Phaser.Scene {
         this.tweens.killTweensOf(marker);
         if (active) this.tweens.add({ targets: marker, y: -92, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       }
-      const pos = this.playerPos(p.tile, byTile.get(p.tile)!.indexOf(p.id));
+      const here = byTile.get(p.tile)!;
+      const pos = this.playerPos(p.tile, here.indexOf(p.id), here.length);
       c.setPosition(pos.x, pos.y);
       const t = BOARD.tiles[p.tile];
-      c.setDepth((t.x + t.y) * 10 + 5 + p.id * 0.1);
+      // 手前（画面の下）にいるコマほど前に描く
+      c.setDepth((t.x + t.y) * 10 + 5 + (pos.y - iso(t.x, t.y).y + 20) * 0.01);
     }
     this.setDanger(s.boss?.intent?.tiles ?? []);
     if (!s.result) {
@@ -448,10 +468,12 @@ export class BoardScene extends Phaser.Scene {
     }
   }
 
-  private playerPos(tile: number, slot: number) {
+  /** count：そのマスにいるコマの数（移動の途中など、1人ぶんだけ置くときは1） */
+  private playerPos(tile: number, slot: number, count = 1) {
     const t = BOARD.tiles[tile];
     const p = iso(t.x, t.y);
-    const [ox, oy] = OFFSETS[slot % OFFSETS.length];
+    const row = OFFSETS[Math.min(4, Math.max(1, count))];
+    const [ox, oy] = row[slot % row.length];
     return { x: p.x + ox - 8, y: p.y + oy };
   }
 
@@ -552,8 +574,8 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private tileAt(wx: number, wy: number): number | null {
-    const fx = (wy / (TH / 2) + wx / (TW / 2)) / 2;
-    const fy = (wy / (TH / 2) - wx / (TW / 2)) / 2;
+    const fx = (wy / (TH * SPREAD / 2) + wx / (TW * SPREAD / 2)) / 2;
+    const fy = (wy / (TH * SPREAD / 2) - wx / (TW * SPREAD / 2)) / 2;
     const x = Math.round(fx);
     const y = Math.round(fy);
     const t = BOARD.tiles.find((tt) => tt.x === x && tt.y === y);
@@ -639,8 +661,8 @@ export class BoardScene extends Phaser.Scene {
           const t = BOARD.tiles[tile];
           const p = iso(t.x, t.y);
           c.setDepth((t.x + t.y) * 10 + 4);
-          if (Math.abs(p.x + 22 - c.x) > 1) this.face(`e${e.enemyId}`, p.x + 22 < c.x);
-          await this.tween({ targets: c, x: p.x + 22, y: p.y - 4, duration: 260, ease: 'Linear' });
+          if (Math.abs(p.x + ENEMY_DX - c.x) > 1) this.face(`e${e.enemyId}`, p.x + ENEMY_DX < c.x);
+          await this.tween({ targets: c, x: p.x + ENEMY_DX, y: p.y - 4, duration: 260, ease: 'Linear' });
         }
         this.setMotion(`e${e.enemyId}`, 'idle');
         break;
