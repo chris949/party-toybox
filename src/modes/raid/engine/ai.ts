@@ -1,7 +1,7 @@
 import { BOARD } from './data/board';
 import { CHIP_MAP } from './data/chips';
 import { CLASSES } from './data/classes';
-import { CARD_PRICE, GIFT_COINS, HAND_MAX, LEVEL_MAX } from './data/config';
+import { BOSS_AURA, CARD_PRICE, GIFT_COINS, HAND_MAX, LEVEL_MAX } from './data/config';
 import { getActorId, isMelee, nextTiles, previewDamage, suggestReaction, targetsInRange, distTo } from './engine';
 import { calcDef, calcMoveBonus, expectedDefend, levelCost, tagCount } from './stats';
 import type { Action, AttackTarget, GameState, Player, TileType } from './types';
@@ -59,6 +59,9 @@ export function enemyTiles(s: GameState): Set<number> {
   return new Set(s.enemies.map((e) => e.tile));
 }
 
+/** HP・ダメージを、コインなどほかの価値と比べるときの倍率（数字を小さくした分、重みを戻す） */
+const HP_W = 3;
+
 const TILE_VALUE: Record<TileType, number> = {
   start: 2, coin: 3, card: 3, chest: 9, heal: 0, shop: 2, trap: -5, thief: -3, curse: -3, fate: 1, warp: 0, ambush: -6,
 };
@@ -68,7 +71,7 @@ function tileScore(s: GameState, p: Player, tile: number): number {
   let v = TILE_VALUE[t.type];
   if (t.type === 'card' && p.hand.length >= HAND_MAX) v = 0;
   if (t.type === 'thief') v = -Math.max(3, p.coins * 0.3) * 0.5;
-  if (t.type === 'heal') v = Math.min(6, p.maxHp - p.hp) * 0.8;
+  if (t.type === 'heal') v = Math.min(3, p.maxHp - p.hp) * 0.8 * HP_W;
   if ((t.type === 'shop' || t.type === 'start') && p.level < LEVEL_MAX && p.coins >= levelCost(p)) v += 8;
   // 準備フェーズ終盤は内周の近くに寄せておく
   if (s.phase === 'prep' && s.round >= s.config.bossRound - 1) v -= BOARD.bossDist[tile] * 0.8;
@@ -78,12 +81,12 @@ function tileScore(s: GameState, p: Player, tile: number): number {
 function dangerAt(s: GameState, p: Player, tile: number, killedEnemy: number | null): number {
   let dmg = 0;
   const intent = s.boss?.intent;
-  if (intent && intent.tiles.includes(tile)) dmg += expectedDefend(intent.base + 3.5, calcDef(p));
-  if (s.boss && BOARD.bossDist[tile] === 1) dmg += expectedDefend(6.5, calcDef(p));
+  if (intent && intent.tiles.includes(tile)) dmg += expectedDefend(intent.base + 1, calcDef(p));
+  if (s.boss && BOARD.bossDist[tile] === 1) dmg += expectedDefend(BOSS_AURA + 1, calcDef(p));
   for (const e of s.enemies) {
-    if (e.id !== killedEnemy && BOARD.dist[e.tile][tile] <= 1) dmg += expectedDefend(e.atk + 3.5, calcDef(p)) * 0.6;
+    if (e.id !== killedEnemy && BOARD.dist[e.tile][tile] <= 1) dmg += expectedDefend(e.atk + 1, calcDef(p)) * 0.6;
   }
-  let score = dmg * 1.3;
+  let score = dmg * 1.3 * HP_W;
   if (dmg >= p.hp) score += 25;
   return score;
 }
@@ -97,15 +100,15 @@ function bestAttackFrom(s: GameState, p: Player, tile: number, actionValue: numb
     let value: number;
     let killed: number | null = null;
     if (t.kind === 'boss') {
-      value = Math.min(dmg, s.boss!.hp) * 1.4 + (dmg >= s.boss!.hp ? 100 : 0);
+      value = Math.min(dmg, s.boss!.hp) * 1.4 * HP_W + (dmg >= s.boss!.hp ? 100 : 0);
     } else {
       const e = s.enemies.find((x) => x.id === t.id)!;
-      value = Math.min(dmg, e.hp) * 0.8;
+      value = Math.min(dmg, e.hp) * 0.8 * HP_W;
       if (dmg >= e.hp) {
         value += 12;
         killed = e.id;
       } else if (isMelee(distTo(s, tile, t))) {
-        value -= expectedDefend(e.atk + 3.5, calcDef(p)) * 0.8; // 反撃のリスク
+        value -= expectedDefend(e.atk + 1, calcDef(p)) * 0.8 * HP_W; // 反撃のリスク
       }
     }
     if (value > best.value) best = { target: t, value, killed };
@@ -118,9 +121,9 @@ function scoreDestination(s: GameState, p: Player, tile: number, actionValue: nu
   const foe = s.enemies.find((e) => e.tile === tile);
   if (foe) {
     const dmg = previewDamage(s, p, { kind: 'enemy', id: foe.id }, actionValue, tile);
-    let v = Math.min(dmg, foe.hp) * 0.8 * (actionValue <= 3 ? 0.6 : 1);
+    let v = Math.min(dmg, foe.hp) * 0.8 * HP_W * (actionValue <= 3 ? 0.6 : 1);
     if (dmg >= foe.hp) v += 12;
-    else v -= expectedDefend(foe.atk + 3.5, calcDef(p));
+    else v -= expectedDefend(foe.atk + 1, calcDef(p)) * HP_W;
     return v + tileScore(s, p, tile) * 0.5 - dangerAt(s, p, tile, dmg >= foe.hp ? foe.id : null);
   }
   const atk = bestAttackFrom(s, p, tile, actionValue);
@@ -234,14 +237,14 @@ function decideSkill(s: GameState, p: Player, bestTarget: AttackTarget | null): 
   switch (p.classId) {
     case 'warrior': {
       const intent = s.boss?.intent;
-      if (intent?.kind === 'target' && intent.targetId !== p.id && p.hp > intent.base + 6) return skill();
+      if (intent?.kind === 'target' && intent.targetId !== p.id && p.hp > intent.base + 2) return skill();
       if (p.hp <= p.maxHp * 0.4 && !bestTarget) return skill();
       return null;
     }
     case 'mage':
       return targetsInRange(s, p).length >= 2 ? skill() : null;
     case 'priest':
-      return missing >= 14 ? skill() : null;
+      return missing >= 5 ? skill() : null;
     case 'archer':
       return bestTarget && s.turn.actionValue >= 3 ? skill(bestTarget) : null;
   }
@@ -256,7 +259,7 @@ function decideCard(s: GameState, p: Player): Action | null {
   if (p.hand.includes('coin_bag')) return use('coin_bag');
   if (p.hp <= p.maxHp * 0.45 && p.hand.includes('potion')) return use('potion');
   const missing = s.players.reduce((a, m) => a + (m.maxHp - m.hp), 0);
-  if (missing >= 16 && p.hand.includes('bell')) return use('bell');
+  if (missing >= 6 && p.hand.includes('bell')) return use('bell');
 
   if (s.step === 'assign') {
     const dice = s.turn.dice!;

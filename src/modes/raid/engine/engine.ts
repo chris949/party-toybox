@@ -8,7 +8,7 @@ import {
 } from './data/config';
 import { d6, pickWeighted, random } from './rng';
 import {
-  attackPower, calcDef, calcEvd, calcMaxHp, calcMoveBonus, contributionScore, evadeChance, expectedDefend, focusMax,
+  attackPower, bure, calcDef, calcEvd, calcMaxHp, calcMoveBonus, contributionScore, evadeChance, expectedDefend, focusMax,
   hasChip, levelCost, tagCount,
 } from './stats';
 import type {
@@ -160,7 +160,7 @@ export function applyAction(prev: GameState, action: Action): { state: GameState
     case 'skill': doSkill(ctx, p, action.target); s.phases.push({ k: 'endTurn' }); break;
     case 'prepare': {
       p.focus = Math.min(focusMax(p), p.focus + 1);
-      heal(ctx, p, 3);
+      heal(ctx, p, 1);
       log(ctx, `${p.name}は態勢を整えた（集中+1・HP回復）`);
       ctx.ev.push({ t: 'text', text: '🎯+1', at: { kind: 'player', id: p.id } });
       s.phases.push({ k: 'endTurn' });
@@ -391,7 +391,7 @@ export function suggestReaction(_s: GameState, p: Player, a: PendingAttack): Rea
   const defendDmg = expectedDefend(a.power, def);
   const chance = evadeChance(a.roll, calcEvd(p));
   const evadeDmg = (1 - chance) * a.power;
-  const bestDefend = Math.max(1, a.power - def - 6);
+  const bestDefend = Math.max(1, a.power - def - bure(6));
   if (bestDefend >= p.hp && chance > 0) return 'evade';
   return evadeDmg < defendDmg ? 'evade' : 'defend';
 }
@@ -415,7 +415,7 @@ function resolveAttack(ctx: Ctx, choice: ReactChoice) {
       evaded = defRoll === 6 || defRoll + calcEvd(p) > a.roll;
       damage = evaded ? 0 : a.power;
     } else {
-      guard = calcDef(p) + defRoll;
+      guard = calcDef(p) + bure(defRoll);
       damage = Math.max(1, a.power - guard);
     }
   } else if (a.target.kind === 'enemy') {
@@ -465,7 +465,7 @@ function resolveAttack(ctx: Ctx, choice: ReactChoice) {
     power = attackPower(s.players[a.target.id], { actionValue: roll, dist: 0, isBoss: false });
   } else if (a.target.kind === 'enemy') {
     const id = a.target.id;
-    power = s.enemies.find((x) => x.id === id)!.atk + roll;
+    power = s.enemies.find((x) => x.id === id)!.atk + bure(roll);
   } else {
     return;
   }
@@ -661,13 +661,13 @@ function land(ctx: Ctx, p: Player) {
     case 'heal': {
       event('回復の泉', 'HPを回復', true);
       for (const m of s.players.filter((o) => o.tile === p.tile)) {
-        const healed = heal(ctx, m, 7);
+        const healed = heal(ctx, m, 3);
         if (m !== p) p.contrib.support += healed;
       }
       break;
     }
     case 'trap': {
-      const dmg = 4 + Math.floor(s.round / 2);
+      const dmg = 1 + Math.floor(s.round / 4);
       event('罠', `${dmg}ダメージ（防御不可）`, false);
       applyPlayerDamage(ctx, p, dmg);
       break;
@@ -712,11 +712,11 @@ function land(ctx: Ctx, p: Player) {
 function fateEvent(ctx: Ctx, p: Player, event: EventFn) {
   const { s } = ctx;
   const table: { weight: number; run: () => void }[] = [
-    { weight: 3, run: () => { event('流れ星', '全員のHPが5回復', true, '🌠'); for (const m of s.players) heal(ctx, m, 5); } },
+    { weight: 3, run: () => { event('流れ星', '全員のHPが2回復', true, '🌠'); for (const m of s.players) heal(ctx, m, 2); } },
     { weight: 3, run: () => { const g = 8 + s.round; p.coins += g; event('金脈', `🪙+${g}`, true, '💰'); } },
     { weight: 2, run: () => { event('神託', 'レアなチップを選べる', true, '🔮'); addDraft(ctx, p, 'fate'); } },
     { weight: 2, run: () => { p.focus = focusMax(p); event('覚醒', '集中トークンが満タンに', true, '✨'); } },
-    { weight: 3, run: () => { const d = 5 + Math.floor(s.round / 2); event('落石', `${d}ダメージ`, false, '🪨'); applyPlayerDamage(ctx, p, d); } },
+    { weight: 3, run: () => { const d = 2 + Math.floor(s.round / 4); event('落石', `${d}ダメージ`, false, '🪨'); applyPlayerDamage(ctx, p, d); } },
     { weight: 2, run: () => { const lost = Math.floor(p.coins / 2); p.coins -= lost; event('財布を落とした', `コインが半分に（-${lost}）`, false, '👛'); } },
     {
       weight: 2, run: () => {
@@ -728,7 +728,7 @@ function fateEvent(ctx: Ctx, p: Player, event: EventFn) {
     {
       weight: 2, run: () => {
         if (s.boss) {
-          const h = 12;
+          const h = 4;
           s.boss.hp = Math.min(s.boss.maxHp, s.boss.hp + h);
           event('不吉な予兆', `ボスのHPが${h}回復した`, false, '🌑');
         } else {
@@ -754,7 +754,7 @@ function doSkill(ctx: Ctx, p: Player, target?: AttackTarget) {
   switch (p.classId) {
     case 'warrior':
       p.buffs.taunt = true;
-      heal(ctx, p, 4 + lv * 2);
+      heal(ctx, p, 1 + lv);
       break;
     case 'mage': {
       const scale = 0.7 + (lv - 1) * 0.15;
@@ -762,7 +762,7 @@ function doSkill(ctx: Ctx, p: Player, target?: AttackTarget) {
       break;
     }
     case 'priest': {
-      const amount = 3 + lv * 2;
+      const amount = 1 + lv;
       for (const m of s.players) {
         const healed = heal(ctx, m, amount);
         if (m !== p) p.contrib.support += healed;
@@ -797,16 +797,16 @@ function doUseCard(ctx: Ctx, p: Player, index: number, targetId?: number) {
       break;
     }
     case 'power': p.buffs.power = true; break;
-    case 'potion': heal(ctx, p, 8); break;
+    case 'potion': heal(ctx, p, 3); break;
     case 'bell':
       for (const m of s.players) {
-        const healed = heal(ctx, m, 4);
+        const healed = heal(ctx, m, 2);
         if (m !== p) p.contrib.support += healed;
       }
       break;
     case 'ward': {
       const t = s.players[targetId!];
-      t.buffs.shield += 6;
+      t.buffs.shield += 2;
       if (t !== p) p.contrib.support += 3;
       break;
     }
@@ -820,15 +820,16 @@ function doLevelUp(ctx: Ctx, p: Player, choice: 'stats' | 'skill') {
   // チップ枠はレベルに応じて自動で増える
   p.chipSlots = Math.min(CHIP_SLOTS_MAX, CHIP_SLOTS_BASE + p.level);
   if (choice === 'stats') {
-    p.statBonus.atk += 1;
-    p.statBonus.def += 1;
-    p.statBonus.maxHp += 4;
+    // 小さい数字なので、+1 の重みが大きい。攻撃は Lv3・Lv5、防御は Lv4 のときだけ上がる（README 18.8）
+    if (p.level % 2 === 1) p.statBonus.atk += 1;
+    if (p.level === 4) p.statBonus.def += 1;
+    p.statBonus.maxHp += 2;
   } else {
     p.skillLevel++;
     p.skillCooldown = 0;
   }
   p.maxHp = calcMaxHp(p);
-  heal(ctx, p, 5);
+  heal(ctx, p, 2);
   const label = { stats: 'ステータス強化', skill: 'スキル強化' }[choice];
   log(ctx, `${p.name}はLv${p.level}に上がった（${label}）`);
   ctx.ev.push({ t: 'text', text: `⬆️Lv${p.level}`, at: { kind: 'player', id: p.id } });
@@ -866,7 +867,7 @@ function heal(ctx: Ctx, p: Player, amount: number): number {
 function damagePlayer(ctx: Ctx, p: Player, amount: number, attacker: EntityRef) {
   const { s } = ctx;
   let dmg = amount;
-  if (s.players.some((o) => o !== p && o.tile === p.tile && hasChip(o, 'bulwark'))) dmg = Math.max(1, dmg - 2);
+  if (s.players.some((o) => o !== p && o.tile === p.tile && hasChip(o, 'bulwark'))) dmg = Math.max(1, dmg - 1);
   if (p.buffs.shield > 0) {
     const absorbed = Math.min(p.buffs.shield, dmg);
     p.buffs.shield -= absorbed;
@@ -874,8 +875,8 @@ function damagePlayer(ctx: Ctx, p: Player, amount: number, attacker: EntityRef) 
     if (absorbed) ctx.ev.push({ t: 'text', text: `🛡${absorbed}軽減`, at: { kind: 'player', id: p.id } });
   }
   if (hasChip(p, 'counter')) {
-    if (attacker.kind === 'boss') damageBoss(ctx, p, 3);
-    else if (attacker.kind === 'enemy') damageEnemy(ctx, p, attacker.id, 3);
+    if (attacker.kind === 'boss') damageBoss(ctx, p, 1);
+    else if (attacker.kind === 'enemy') damageEnemy(ctx, p, attacker.id, 1);
   }
   applyPlayerDamage(ctx, p, dmg);
 }
@@ -939,7 +940,6 @@ function damageBoss(ctx: Ctx, p: Player | null, dmg: number) {
   ctx.ev.push({ t: 'damage', target: { kind: 'boss' }, amount: dmg });
   if (!b.enraged && b.hp <= b.maxHp / 2 && b.hp > 0) {
     b.enraged = true;
-    b.def += 1;
     ctx.ev.push({ t: 'bossEnrage' });
     log(ctx, `${b.name}が怒り狂った！（攻撃強化）`);
   }
@@ -964,7 +964,7 @@ function enemyAttack(ctx: Ctx, e: Enemy, target: Player) {
   const roll = d6(ctx.s);
   ctx.s.queue.push({
     attacker: { kind: 'enemy', id: e.id }, target: { kind: 'player', id: target.id },
-    roll, power: e.atk + roll, noEvade: false, counter: true, label: `${ENEMIES[e.kind].name}の攻撃`,
+    roll, power: e.atk + bure(roll), noEvade: false, counter: true, label: `${ENEMIES[e.kind].name}の攻撃`,
   });
 }
 
@@ -1018,7 +1018,7 @@ function bossAura(ctx: Ctx) {
     const roll = d6(s);
     s.queue.push({
       attacker: { kind: 'boss' }, target: { kind: 'player', id: p.id }, roll,
-      power: BOSS_AURA + (b.enraged ? 2 : 0) + roll, noEvade: false, counter: false, label: '威圧',
+      power: BOSS_AURA + (b.enraged ? 1 : 0) + bure(roll), noEvade: false, counter: false, label: '威圧',
     });
   }
 }
@@ -1102,7 +1102,7 @@ const tilesWhere = (f: (x: number, y: number) => boolean) => BOARD.tiles.filter(
 function chooseIntent(ctx: Ctx) {
   const { s } = ctx;
   const b = s.boss!;
-  const enr = b.enraged ? 3 : 0;
+  const enr = b.enraged ? 1 : 0;
   const options = ([
     { item: 'sweep', weight: 3 },
     { item: 'quake', weight: 3 },
@@ -1116,11 +1116,11 @@ function chooseIntent(ctx: Ctx) {
   let intent: BossIntent;
   switch (kind) {
     case 'sweep':
-      intent = { kind, label: '薙ぎ払い：内周すべて', tiles: BOARD.tiles.filter((t) => t.zone === 'inner').map((t) => t.id), base: 12 + enr };
+      intent = { kind, label: '薙ぎ払い：内周すべて', tiles: BOARD.tiles.filter((t) => t.zone === 'inner').map((t) => t.id), base: 4 + enr };
       break;
     case 'quake': {
       const h = Math.floor(random(s) * 4);
-      intent = { kind, label: `地割れ：${HALF_NAMES[h]}半分`, tiles: tilesWhere(HALVES[h]), base: 9 + enr };
+      intent = { kind, label: `地割れ：${HALF_NAMES[h]}半分`, tiles: tilesWhere(HALVES[h]), base: 3 + enr };
       break;
     }
     case 'meteor': {
@@ -1128,17 +1128,17 @@ function chooseIntent(ctx: Ctx) {
       const safeTiles = new Set(tilesWhere(QUADRANTS[safe]));
       intent = {
         kind, label: `流星群：${QUADRANT_NAMES[safe]}以外すべて`,
-        tiles: BOARD.tiles.filter((t) => !safeTiles.has(t.id) || t.zone === 'inner').map((t) => t.id), base: 9 + enr,
+        tiles: BOARD.tiles.filter((t) => !safeTiles.has(t.id) || t.zone === 'inner').map((t) => t.id), base: 3 + enr,
       };
       break;
     }
     case 'target': {
       const top = s.players.reduce((a, b2) => (contributionScore(b2) > contributionScore(a) ? b2 : a));
-      intent = { kind, label: `狙い撃ち：${top.name}（貢献度トップ）`, tiles: [], targetId: top.id, base: 12 + enr };
+      intent = { kind, label: `狙い撃ち：${top.name}（貢献度トップ）`, tiles: [], targetId: top.id, base: 4 + enr };
       break;
     }
     case 'roar':
-      intent = { kind, label: '咆哮：全員に攻撃（回避不可）', tiles: [], base: 5 + enr, noEvade: true };
+      intent = { kind, label: '咆哮：全員に攻撃（回避不可）', tiles: [], base: 2 + enr, noEvade: true };
       break;
     case 'summon':
       intent = { kind, label: '召喚：ザコを2体呼ぶ', tiles: [], base: 0 };
@@ -1166,7 +1166,7 @@ function executeIntent(ctx: Ctx, intent: BossIntent) {
   const hit = (p: Player) => {
     const roll = d6(s);
     s.queue.push({
-      attacker: { kind: 'boss' }, target: { kind: 'player', id: p.id }, roll, power: intent.base + roll,
+      attacker: { kind: 'boss' }, target: { kind: 'player', id: p.id }, roll, power: intent.base + bure(roll),
       noEvade: !!intent.noEvade, counter: false, label: intent.label.split('：')[0],
     });
   };

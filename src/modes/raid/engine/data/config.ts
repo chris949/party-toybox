@@ -1,20 +1,23 @@
 import type { EnemyKind, Mode, ModeConfig } from '../types';
 
 export const MODES: Record<Mode, ModeConfig & { label: string }> = {
-  quick: { label: 'クイック（約10分）', maxRounds: 7, bossRound: 4, bossHp: 150, teamLife: 2 },
-  standard: { label: 'スタンダード（15〜20分）', maxRounds: 12, bossRound: 7, bossHp: 500, teamLife: 3 },
+  quick: { label: 'クイック（約10分）', maxRounds: 7, bossRound: 4, bossHp: 75, teamLife: 2 },
+  standard: { label: 'スタンダード（15〜20分）', maxRounds: 12, bossRound: 7, bossHp: 220, teamLife: 3 },
 };
 
-/** speed：敵フェイズに進むマス数 */
+/**
+ * speed：敵フェイズに進むマス数。
+ * HP やダメージは小さい数字（HP 10前後・ダメージ1〜5）にそろえる。一目で「あと何発」が分かるようにするため（README 18.8）
+ */
 export const ENEMIES: Record<EnemyKind, { name: string; icon: string; hp: number; atk: number; def: number; coins: number; speed: number }> = {
-  slime: { name: 'スライム', icon: '🟢', hp: 9, atk: 4, def: 0, coins: 4, speed: 1 },
-  goblin: { name: 'ゴブリン', icon: '👺', hp: 14, atk: 6, def: 1, coins: 7, speed: 2 },
-  orc: { name: 'オーク', icon: '👹', hp: 22, atk: 8, def: 2, coins: 11, speed: 1 },
+  slime: { name: 'スライム', icon: '🟢', hp: 3, atk: 1, def: 0, coins: 4, speed: 1 },
+  goblin: { name: 'ゴブリン', icon: '👺', hp: 5, atk: 2, def: 0, coins: 7, speed: 2 },
+  orc: { name: 'オーク', icon: '👹', hp: 8, atk: 3, def: 0, coins: 11, speed: 1 },
 };
 
-export const BOSS = { name: '魔竜ヴォルグ', icon: '🐉', def: 1 };
+export const BOSS = { name: '魔竜ヴォルグ', icon: '🐉', def: 0 };
 /** 威圧（隣接しているプレイヤーへの毎ラウンドの攻撃）の固定部分 */
-export const BOSS_AURA = 4;
+export const BOSS_AURA = 1;
 
 export const HAND_MAX = 3;
 export const FOCUS_BASE_MAX = 5;

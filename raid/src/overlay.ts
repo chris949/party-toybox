@@ -1,4 +1,4 @@
-import { BOSS, CLASSES, ENEMIES, calcDef, calcEvd, evadeChance, expectedDefend } from '../../src/modes/raid/engine';
+import { BOSS, CLASSES, ENEMIES, bure, calcDef, calcEvd, evadeChance, expectedDefend } from '../../src/modes/raid/engine';
 import type { BattleResult, ClassId, EnemyKind, EntityRef, GameEvent, GameState, PendingAttack, Player, ReactChoice } from '../../src/modes/raid/engine';
 import { PLAYER_COLORS } from './scene';
 import { DomSd, sdScale } from './sd';
@@ -323,7 +323,8 @@ export class Overlay {
     } else if (r.choice === 'evade' && !r.noEvade && r.target.kind !== 'boss') {
       res.innerHTML = `<span class="bad">回避失敗… ${r.damage}ダメージ</span>`;
     } else {
-      const guard = r.target.kind === 'player' ? `（防御力${r.guard - r.defRoll}＋出目${r.defRoll}）` : `防御${r.guard}`;
+      // 受ける側の出目は、そのままではなく「ブレ」（1〜2→0、3〜4→1、5〜6→2）として防御に足す
+      const guard = r.target.kind === 'player' ? `（防御力${r.guard - bure(r.defRoll)}＋出目${r.defRoll}の${bure(r.defRoll)}）` : `防御${r.guard}`;
       res.innerHTML = `<span class="${r.target.kind === 'player' ? 'bad' : 'good'}">${r.power} − ${guard} ＝ ${r.damage}ダメージ${r.damage === 1 && r.target.kind === 'player' ? '（最低1）' : ''}</span>`;
     }
     res.classList.add('pop');
@@ -336,8 +337,8 @@ export class Overlay {
     const p = s.players[(a.target as { id: number }).id];
     const def = calcDef(p);
     const expDef = expectedDefend(a.power, def);
-    const minDef = Math.max(1, a.power - def - 6);
-    const maxDef = Math.max(1, a.power - def - 1);
+    const minDef = Math.max(1, a.power - def - bure(6));
+    const maxDef = Math.max(1, a.power - def - bure(1));
     const chance = evadeChance(a.roll, calcEvd(p));
     const { a: af, t: tf } = this.layout(s, a.attacker, a.target);
     this.show(`<div class="battle-stage arena">
@@ -349,7 +350,7 @@ export class Overlay {
         ${this.figure(af, 'fa', 'right', 'atk', `<span class="bigdie landed">${a.roll}</span><span class="bt-num">攻撃力<b>${a.power}</b></span>`, this.hpOf(s, a.attacker))}
       </div>
       <div class="bt-choices">
-        <button class="bt-btn" id="rdef"><b>🛡 防御</b><span>ダイス＋防御${def}で軽減</span>
+        <button class="bt-btn" id="rdef"><b>🛡 防御</b><span>防御${def}＋ダイス（0〜2）で軽減</span>
           <span>被ダメージ ${minDef}〜${maxDef}（平均${expDef.toFixed(1)}）</span>${maxDef >= p.hp ? '<span class="bad">倒れる可能性あり</span>' : ''}</button>
         <button class="bt-btn" id="reva" ${a.noEvade ? 'disabled' : ''}><b>💨 回避</b>
           ${a.noEvade ? '<span>この攻撃は回避できない</span>' : `<span>${a.roll}より大きい目（または6）で0ダメージ</span>
