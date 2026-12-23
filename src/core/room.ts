@@ -11,12 +11,13 @@ import { HAIKU_STYLES, sanitizeHaikus } from '../modes/haiku/themes';
 import { sanitizeBouquets, sanitizeBouquetWords } from '../modes/bouquet/words';
 import { sanitizeBlendLines } from '../modes/blend/lines';
 import { CLASS_IDS } from '../modes/raid/engine';
+import { LOOK_IDS } from '../modes/raidvs/engine';
 import { DEFAULT_RAID_MODE, RAID_MODES, BOUQUET_ALL_HANDS, DEFAULT_BOUQUET_ALL_HAND, BOUQUET_HANDS, DEFAULT_BOUQUET_HAND, DEFAULT_RELAY_TIME, RELAY_TIMES, BOMB_FUSES, BOMB_ROUNDS, DEFAULT_BOMB_FUSE, DEFAULT_BOMB_ROUNDS, BLEND_AMMOS, DEFAULT_BLEND_AMMO, BLEND_CROWDS, BLEND_TIMES, DEFAULT_BLEND_CROWD, DEFAULT_BLEND_TIME, BOUQUET_GOALS, BOUQUET_TIMES, DEFAULT_BOUQUET_TIME, BLUFF_TIMES, DEFAULT_BLUFF_TIME, DEFAULT_HAIKU_TIME, HAIKU_TIMES } from './constants';
 
 const charaOf = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < CHARA_MAX ? n as number : null;
 
 export function createRoom(code: string, hostId: string, minPlayers: number): RoomState {
-  return { code, hostId, minPlayers, gameNo: 1, gameMode: 'tier', pickMode: 'random', timeLimit: DEFAULT_TIME_LIMIT, fateTime: DEFAULT_FATE_TIME, fateQuota: DEFAULT_FATE_QUOTA, fateLives: DEFAULT_FATE_LIVES, haikuStyle: 'theme', haikuTime: DEFAULT_HAIKU_TIME, bluffTime: DEFAULT_BLUFF_TIME, blendTime: DEFAULT_BLEND_TIME, blendCrowd: DEFAULT_BLEND_CROWD, blendAmmo: DEFAULT_BLEND_AMMO, bombRounds: DEFAULT_BOMB_ROUNDS, bombFuse: DEFAULT_BOMB_FUSE, bombStyle: 'tap', relayTime: DEFAULT_RELAY_TIME, raidMode: DEFAULT_RAID_MODE, raidClassBy: {}, bouquetTime: DEFAULT_BOUQUET_TIME, bouquetGoal: 0, bouquetsBy: {}, bouquetWordsBy: {}, blendLinesBy: {}, bouquetHand: DEFAULT_BOUQUET_HAND, bouquetMix: true, bouquetAll: false, bouquetAllHand: DEFAULT_BOUQUET_ALL_HAND, haikusBy: {}, players: [], topicsBy: {}, fivesBy: {}, fatesBy: {}, game: null };
+  return { code, hostId, minPlayers, gameNo: 1, gameMode: 'tier', pickMode: 'random', timeLimit: DEFAULT_TIME_LIMIT, fateTime: DEFAULT_FATE_TIME, fateQuota: DEFAULT_FATE_QUOTA, fateLives: DEFAULT_FATE_LIVES, haikuStyle: 'theme', haikuTime: DEFAULT_HAIKU_TIME, bluffTime: DEFAULT_BLUFF_TIME, blendTime: DEFAULT_BLEND_TIME, blendCrowd: DEFAULT_BLEND_CROWD, blendAmmo: DEFAULT_BLEND_AMMO, bombRounds: DEFAULT_BOMB_ROUNDS, bombFuse: DEFAULT_BOMB_FUSE, bombStyle: 'tap', relayTime: DEFAULT_RELAY_TIME, raidMode: DEFAULT_RAID_MODE, raidClassBy: {}, vsBossBy: {}, bouquetTime: DEFAULT_BOUQUET_TIME, bouquetGoal: 0, bouquetsBy: {}, bouquetWordsBy: {}, blendLinesBy: {}, bouquetHand: DEFAULT_BOUQUET_HAND, bouquetMix: true, bouquetAll: false, bouquetAllHand: DEFAULT_BOUQUET_ALL_HAND, haikusBy: {}, players: [], topicsBy: {}, fivesBy: {}, fatesBy: {}, game: null };
 }
 
 // 参加を受け付けるか。断るときはその理由
@@ -66,6 +67,7 @@ export function reduce(state: RoomState, a: ActionFrom, ctx: Ctx): RoomState {
         delete room.bouquetWordsBy[a.from];
         delete room.blendLinesBy[a.from];
         delete room.raidClassBy[a.from];
+        delete room.vsBossBy[a.from];
       } else {
         p.online = false;
         modeOf(room.game).checkAdvance(room, room.game, ctx);
@@ -120,6 +122,14 @@ export function reduce(state: RoomState, a: ActionFrom, ctx: Ctx): RoomState {
       // 職業は、ロビーにいる間、誰でも自分の分を選べる（同じ職業を選ぶ人がいてもよい）
       if (room.game || !room.players.some(p => p.id === a.from) || !CLASS_IDS.includes(a.classId) || room.raidClassBy[a.from] === a.classId) return state;
       room.raidClassBy[a.from] = a.classId;
+      return room;
+    }
+    case 'vsBoss': {
+      // 魔王への立候補は、ロビーにいる間、誰でも自分の分を出せる（何人でもよい。始めるときにランダムで1人）
+      if (room.game || !room.players.some(p => p.id === a.from)) return state;
+      if (a.look === null) { if (!(a.from in room.vsBossBy)) return state; delete room.vsBossBy[a.from]; return room; }
+      if (!LOOK_IDS.includes(a.look) || room.vsBossBy[a.from] === a.look) return state;
+      room.vsBossBy[a.from] = a.look;
       return room;
     }
     case 'raidMode':
@@ -226,7 +236,7 @@ export function reduce(state: RoomState, a: ActionFrom, ctx: Ctx): RoomState {
 
 export const nextTimer = (room: RoomState): Timer | null => room.game ? modeOf(room.game).nextTimer(room.game) : null;
 // CPU が動くモード
-export const BOT_MODES: readonly string[] = ['fate', 'haiku', 'bluff', 'bouquet', 'blend', 'bomb', 'relay', 'raid'];
+export const BOT_MODES: readonly string[] = ['fate', 'haiku', 'bluff', 'bouquet', 'blend', 'bomb', 'relay', 'raid', 'raidvs'];
 export const startErrorOf = (room: RoomState) =>
   room.players.some(p => p.bot) && !BOT_MODES.includes(room.gameMode)
     ? 'CPU は、このモードでは動きません。CPU を外すか、ティアリスト・セレクトファイブ以外のモードで遊んでください'

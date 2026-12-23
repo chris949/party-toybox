@@ -15,6 +15,8 @@ import type { RelayState } from '../modes/relay/rules';
 import type { RaidMode, RaidState } from '../modes/raid/rules';
 import type { ClassId as RaidClass } from '../modes/raid/engine';
 import type { Stamp } from '../modes/relay/stamps';
+import type { RaidVsState } from '../modes/raidvs/rules';
+import type { Look as VsLook } from '../modes/raidvs/engine';
 
 export interface Player {
   id: string;
@@ -31,10 +33,10 @@ export interface Player {
 export const PICK_MODES = { random: '全部からランダム', each: '作成者ごとに1つずつ' } as const;
 export type PickMode = keyof typeof PICK_MODES;
 
-export const GAME_MODES = { tier: 'ティアリスト', five: 'セレクトファイブ', fate: '運命の二者択一', haiku: 'ハイカー575', bluff: 'ブラインドブラフ', bouquet: 'ワードブーケ', blend: 'まぎれろ！', bomb: '爆弾まわし', relay: 'スタンプ伝言', raid: 'ダイスレイド' } as const;
+export const GAME_MODES = { tier: 'ティアリスト', five: 'セレクトファイブ', fate: '運命の二者択一', haiku: 'ハイカー575', bluff: 'ブラインドブラフ', bouquet: 'ワードブーケ', blend: 'まぎれろ！', bomb: '爆弾まわし', relay: 'スタンプ伝言', raid: 'ダイスレイド', raidvs: 'ダイスレイドVS' } as const;
 export type GameMode = keyof typeof GAME_MODES;
 // まだ作っている途中のモード：ロビーの一覧・ホームのあそびかた・タイトル画面には出さない（動作確認の ?dev のときだけ、ロビーに出す）
-export const HIDDEN_MODES: readonly GameMode[] = [];
+export const HIDDEN_MODES: readonly GameMode[] = ['raidvs'];
 export const PUBLIC_MODES = (Object.keys(GAME_MODES) as GameMode[]).filter(k => !HIDDEN_MODES.includes(k));
 
 // ホストだけが持つ部屋の状態
@@ -70,12 +72,13 @@ export interface RoomState {
   relayTime: number;      // スタンプ伝言の、絵を作る時間（秒）
   raidMode: RaidMode;     // ダイスレイドの長さ（クイック／スタンダード）
   raidClassBy: Record<string, RaidClass>; // ダイスレイドで、各自が選んだ職業（選んでいない人は、空いている職業になる）
+  vsBossBy: Record<string, VsLook>;      // ダイスレイドVS で、魔王に立候補した人と、選んだ見た目
   haikusBy: Record<string, string[]>; // ハイカー575 のお題（上の五文字）
   players: Player[];
   topicsBy: Record<string, Topic[]>;
   fivesBy: Record<string, FiveTopic[]>; // セレクトファイブのお題
   fatesBy: Record<string, FateQuestion[]>; // 運命の二者択一の問題
-  game: TierState | FiveState | FateState | HaikuState | BluffState | BouquetState | BlendState | BombState | RelayState | RaidState | null; // null = ロビー
+  game: TierState | FiveState | FateState | HaikuState | BluffState | BouquetState | BlendState | BombState | RelayState | RaidState | RaidVsState | null; // null = ロビー
 }
 
 // 状態を進める操作。from は操作した人（タイマーはホスト）
@@ -108,6 +111,9 @@ export type Action =
   | { t: 'raidMode'; mode: RaidMode }
   | { t: 'raidClass'; classId: RaidClass }       // ダイスレイド：ロビーで、自分の職業を選ぶ
   | { t: 'raidAct'; seq: number; action: unknown } // ダイスレイド：自分の番の操作（中身は、ルールの側で検査する）
+  | { t: 'vsBoss'; look: VsLook | null }         // ダイスレイドVS：ロビーで、魔王に立候補する（null で取り下げ）
+  | { t: 'vsPlan'; plan: unknown }               // ダイスレイドVS：このラウンドの計画（中身は、ルールの側で直す）
+  | { t: 'vsPeek'; target: number }              // ダイスレイドVS：見破り・千里眼を使う
   | { t: 'relayDraw'; step: number; stamps: Stamp[] } // スタンプ伝言：絵を出す
   | { t: 'relayGuess'; step: number; text: string }   // スタンプ伝言：言葉で答える
   | { t: 'toss'; round: number; to: string }      // 爆弾まわし：正解を当てたあと、爆弾を渡す

@@ -275,7 +275,7 @@ export class Hud {
       const odds = rarityOdds(s, { ...p, level: p.level + 1 });
       html += `<div class="tray-title">⬆ レベルアップ（🪙${levelCost(p)}）：Lv${p.level} → Lv${p.level + 1}</div>
         <div class="small">HP回復・<b>チップ枠+1</b>・レアチップが出やすくなる（ゴールド${Math.round(odds[2] * 100)}%）。さらに1つ選んで強化：</div><div class="actions">`;
-      html += btn('💪 ステータス強化<br><span class="small">攻+1 防+1 最大HP+4</span>', () => { this.levelMenu = false; act({ type: 'levelUp', playerId: pid, choice: 'stats' }); }, { cls: 'primary' });
+      html += btn('💪 ステータス強化<br><span class="small">最大HP+2（Lv3・5で攻+1、Lv4で防+1）</span>', () => { this.levelMenu = false; act({ type: 'levelUp', playerId: pid, choice: 'stats' }); }, { cls: 'primary' });
       html += btn(`✨ スキル強化<br><span class="small">${esc(CLASSES[p.classId].skillName)} Lv${p.skillLevel + 1}・すぐ使える</span>`, () => { this.levelMenu = false; act({ type: 'levelUp', playerId: pid, choice: 'skill' }); }, { cls: 'primary' });
       html += btn('やめる', () => { this.levelMenu = false; this.render(s, false); });
       html += '</div>';
@@ -392,7 +392,7 @@ export class Hud {
             () => act({ type: 'skill', playerId: pid }), { cls: 'roundbtn small skill', disabled: !skillReady, title: cls.skillDesc });
         }
         main = btn('<span class="rb-icon">🛡</span><span class="rb-label">態勢を<br>整える</span>', () => act({ type: 'prepare', playerId: pid }),
-          { cls: 'roundbtn', title: '攻撃せずに終わる：集中+1・HP+3' });
+          { cls: 'roundbtn', title: '攻撃せずに終わる：集中+1・HP+1' });
         break;
       }
       default:
