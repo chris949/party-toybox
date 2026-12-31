@@ -29,6 +29,14 @@ input[type=range] { flex: 1; accent-color: var(--ice); height: 32px; min-width: 
 .time { height: 5px; border-radius: 9px; background: #e9e0ea; overflow: hidden; } .time i { display: block; height: 100%; background: var(--hot); transform-origin: left; }
 #panel h1 { margin: 0; font-size: 22px; font-weight: 900; } #panel ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
 #panel li { display: flex; gap: 10px; align-items: center; padding: 7px 12px; border-radius: 12px; background: #f3ecf3; } #panel li.me { background: #ffedb8; } #panel li em { margin-left: auto; font-style: normal; font-size: 13px; } #panel li s { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+/* 表彰式：画面の上に、優勝者の名前を出したままにする */
+#champ { position: fixed; left: calc(50% + var(--padl, 0px) / 2); top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - var(--padl, 0px) - 24px); padding: 8px 30px 11px; border-radius: 22px; background: var(--ink); color: #fff; text-align: center; line-height: 1.2; box-shadow: 0 0 0 4px #ffd23e, 0 8px 0 4px rgba(35, 43, 77, .35); animation: champ .6s cubic-bezier(.2, 1.7, .4, 1); pointer-events: none; }
+#champ small { display: block; font-size: 16px; color: #ffd23e; } #champ b { font-size: clamp(24px, 5.4vw, 46px); font-weight: 900; overflow-wrap: anywhere; } #champ.many b { font-size: clamp(17px, 3vw, 24px); }
+@keyframes champ { from { transform: translateX(-50%) scale(2.4); opacity: 0; } }
+.end #top { display: none; }
+#panel.rank { gap: 8px; } #panel.rank li { gap: 8px; padding: 5px 12px; } #panel.rank li > b { width: 2.2em; flex: none; text-align: center; font-size: 17px; font-weight: 900; } #panel.rank li > span { min-width: 0; overflow-wrap: anywhere; } #panel.rank li small { display: block; line-height: 1.2; } #panel.rank li small:empty { display: none; } #panel.rank li em { flex: none; font-size: 12px; line-height: 1.35; text-align: right; }
+@media (min-width: 900px) { #panel.rank { left: 14px; bottom: auto; top: 50%; transform: translateY(-50%); width: 320px; max-height: calc(100vh - 24px); overflow: auto; } }
+@media (max-width: 899px) { #panel.rank ol { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); } #panel.rank h1 { font-size: 18px; } }
 #load { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; background: #5a689f; color: #fff; font-size: 16px; text-align: center; }
 #load p { margin: 0; } #load .go { padding: 0 24px; }
 /* 自分が終わったあと：だれを待っているか */

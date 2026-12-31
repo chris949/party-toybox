@@ -30,9 +30,9 @@ export function playStateEffects(prev: PlayerView | null, next: PlayerView) {
     if (next.phase === 'result' && prev?.phase !== 'result' && !(next.me in next.fate.out)) { center(); setTimeout(sides, 500); }
     return;
   }
+  if (next.snow) return; // 雪だるまの日かげ取り：広場のページが、表彰式の中で出す（ここで出すと、1位が呼ばれる前に結果が分かってしまう）
   if (next.phase === 'result' && prev?.phase !== 'result') {
     const top = Math.max(...next.players.map(p => p.score));
-    if (next.snow && top === 0) return; // 雪だるまの日かげ取り：CPU の席が勝つと、人は全員0点（同点1位ではない）
     if (next.players.find(p => p.id === next.me)?.score === top) { center(); setTimeout(sides, 500); }
   }
 }

@@ -6,7 +6,7 @@ import { startErrorOf } from '../src/core/room';
 import { viewFor } from '../src/core/view';
 import { normalizeView, parseAction } from '../src/net/protocol';
 import { sanitizeAbility, sanitizePlan } from '../src/modes/snow/actions';
-import { cellAt, DIRS, judge, newGame, openCells, resolve, take, type Plan, type State } from '../src/modes/snow/engine';
+import { cellAt, DIRS, judge, newGame, openCells, places, resolve, take, type Plan, type State } from '../src/modes/snow/engine';
 import { cardsLeft, pickerOf, type SnowState } from '../src/modes/snow/rules';
 import { SHADE } from '../src/modes/snow/shade';
 import { ABILITY_IDS } from '../src/modes/snow/skills';
@@ -32,6 +32,23 @@ function room(n = 2, seed = 5) {
   const tick = () => { t.ctx.now = Math.max(t.ctx.now, g().deadline); t.host({ t: 'tick' }); };
   return { t, g, seat, seen, free, plans, tick };
 }
+
+describe('雪だるまの日かげ取り：順位', () => {
+  const ranks = (sizes: number[], safes: number[]) => {
+    const st = game(sizes.length);
+    st.men.forEach((m, i) => { m.size = sizes[i] as State['men'][number]['size']; m.safe = safes[i]; });
+    return places(st).map(p => `${p.rank}:${p.man.id}`);
+  };
+  it('ライフ → 助かった回数の順。両方同じなら同じ順位にし、次の順位はその人数だけ飛ばす', () => {
+    expect(ranks([2, 4, 0, 1, 3], [5, 6, 2, 3, 5])).toEqual(['1:1', '2:4', '3:0', '4:3', '5:2']);
+    expect(ranks([0, 4, 0, 4, 1], [3, 6, 2, 6, 5])).toEqual(['1:1', '1:3', '3:4', '4:0', '5:2']);
+    expect(ranks([3, 2, 2, 2, 1], [1, 4, 4, 4, 0])).toEqual(['1:0', '2:1', '2:2', '2:3', '5:4']);
+    expect(ranks([3, 3, 3], [4, 4, 4])).toEqual(['1:0', '1:1', '1:2']);
+  });
+  it('全員が太陽で終わっても、助かった回数で順位が付く', () => {
+    expect(ranks([0, 0, 0], [1, 5, 3])).toEqual(['1:1', '2:2', '3:0']);
+  });
+});
 
 describe('雪だるまの日かげ取り：影の表', () => {
   it('建物・ずれ・向き・大きさの全部の組がそろっている。値は6点ぶん', () => {

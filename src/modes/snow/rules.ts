@@ -5,7 +5,7 @@ import { SNOW_CPU_PICK_MS, SNOW_GRACE_MS, SNOW_MAX_PLAYERS, SNOW_PICK_MS, SNOW_P
 import { shuffle } from '../../core/random';
 import type { ActionFrom, Ctx, RoomState, Timer } from '../../core/types';
 import { cpuPlan, cpuTake, type Brain } from './ai';
-import { DRAFT_ROUNDS, draftOrder, finished, newGame, offer, openCells, pickOne, ranking, resolve, take, type Plan, type State, type Step, type Taken } from './engine';
+import { DRAFT_ROUNDS, draftOrder, finished, newGame, offer, openCells, pickOne, places, resolve, take, type Plan, type State, type Step, type Taken } from './engine';
 import { SHADE } from './shade';
 import type { Ability } from './skills';
 
@@ -84,7 +84,7 @@ function to(g: SnowState, phase: SnowPhase, deadline: number, last: Last | null)
 /** 演出を見終わったあと：試合の終わり・スキルセレクト・計画のどれかへ */
 function next(room: RoomState, g: SnowState, ctx: Ctx) {
   if (finished(g.game)) {
-    const r = ranking(g.game), top = r.filter(m => m.size === r[0].size && m.safe === r[0].safe).map(m => g.seats[m.id]);
+    const top = places(g.game).filter(p => p.rank === 1).map(p => g.seats[p.man.id]);
     room.players.forEach(p => { p.score = top.includes(p.id) ? 1 : 0; });
     to(g, 'result', 0, null);
   } else if (DRAFT_ROUNDS.includes(g.game.round)) {

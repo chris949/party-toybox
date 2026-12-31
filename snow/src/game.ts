@@ -89,7 +89,7 @@ async function step({ view, end }: { view: SnowView; end: number }) {
   $('round').textContent = view.phase === 'result' ? '結果' : `ラウンド ${Math.min(G.st.round, G.st.rounds)} / ${G.st.rounds}`;
   if (view.phase === 'draft') await openDraft(view, end);
   else if (view.phase === 'plan') openPlan(view, end);
-  else if (view.phase === 'result') finale(host);
+  else if (view.phase === 'result') void finale(host, !prev);
   else { G.mode = 'wait'; toParent({ t: 'seen', seq: view.seq }); }
   waitNote();
 }
@@ -130,8 +130,9 @@ cv.addEventListener('pointercancel', () => { down = null; });
 function fit() {
   const root = document.documentElement.style, list = $('players').getBoundingClientRect(), on = document.body.classList.contains('playing'),
     side = innerWidth >= 600;
-  world.left = on && side ? Math.round(list.right) : 0;
-  world.top = on && !side ? Math.round(list.bottom) : 0;
+  const rank = G.mode === 'end' && innerWidth >= 900 && $('panel').childElementCount > 0; // 広い画面では、順位の一覧を左に置く
+  world.left = rank ? Math.round($('panel').getBoundingClientRect().right) : on && side ? Math.round(list.right) : 0;
+  world.top = on && !side ? Math.round(list.bottom) : $('champ').hidden ? 0 : Math.round($('champ').offsetTop + $('champ').offsetHeight); // 優勝者の札に、名札が隠れないように
   root.setProperty('--padl', world.left + 'px');
   root.setProperty('--padt', world.top + 'px');
   const p = $('panel').childElementCount ? $('panel').getBoundingClientRect() : null;
@@ -154,7 +155,7 @@ function frame(now: number) {
     const up = world.ghostScreen(i);
     if (up) return up;
     if (!m.root.visible) return { x: HIDDEN.x, y: HIDDEN.y - i * 40 };
-    return world.screen(m.root.position.clone().add(new THREE.Vector3(0, m.flat ? 0.42 : 1.28 * m.k + 0.06, 0)));
+    return world.screen(m.root.position.clone().add(new THREE.Vector3(0, (m.flat ? 0.42 : 1.28 * m.k + 0.06) + (world.tall.get(i) ?? 0), 0)));
   });
   const free = spread(pos.map(p => ({ x: p.x, y: p.y })), 74, 25, true);
   G.men.forEach((_, i) => {

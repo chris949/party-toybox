@@ -54,6 +54,12 @@ export const sfx = {
     noise(0.5, 3000, 0.4, 0.5, 0.4);
     tone(130, 65, 0.6, 'sine', 0.7, 0.5);
   },
+  /** ドラムロール（sec 秒）と、締めの一打 */
+  drum: (sec: number) => { const n = Math.round(sec * 22); for (let i = 0; i < n; i++) noise(0.05, 260 + (i % 2) * 50, 0.22 + 0.4 * i / n, i / 22, 1.1); tone(140, 60, 0.3, 'sine', 0.8, sec); noise(0.3, 3800, 0.5, sec, 0.4); },
+  fanfare: () => {
+    [[523, 0], [523, 0.14], [523, 0.28], [698, 0.42], [659, 0.72], [784, 0.9]].forEach(([f, at], i) => { const s = i === 5 ? 1.1 : i > 2 ? 0.3 : 0.13; for (const k of [1, 1.26, 1.5]) tone(f * k, f * k, s, 'triangle', 0.17, at); tone(f / 2, f / 2, s, 'square', 0.05, at); });
+    noise(0.6, 5200, 0.3, 0.9, 0.4);
+  },
   tap: () => tone(620, 820, 0.07, 'triangle', 0.25),
   hop: () => tone(260, 520, 0.14, 'triangle', 0.3),
   land: () => noise(0.12, 500, 0.5),

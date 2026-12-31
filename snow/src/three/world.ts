@@ -67,6 +67,10 @@ export class World {
   private avg = 16;
   private trial: { q: number; avg: number; left: number } | null = null;
   private stop = false;
+  /** カメラの見下ろす角度（表彰式では、正面に近づける） */
+  tilt = 0.84; tiltTo = 0.84;
+  /** 名札を、ふだんより上げる高さ（王冠をかぶった人） */
+  tall = new Map<number, number>();
   /** 下のパネルが隠す高さ（画素）。その分だけ、広場を上にずらす */
   padTo = 0;
   /** 左の一覧・上の一覧が隠す幅と高さ（画素） */
@@ -288,6 +292,26 @@ export class World {
     }
     this.setDir(this.dir);
   }
+  /** 表彰式の前に、町が雪の下へ沈む */
+  async sinkTown() {
+    const all = [...this.blocks.values()].filter(g => g.visible);
+    await Promise.all(all.map(async (g, i) => {
+      await this.clock.wait(i * 60);
+      await this.clock.tween(620, v => { g.position.y = -4.4 * v; g.scale.setScalar(1 - 0.25 * v); }, inCubic);
+      g.visible = false;
+    }));
+    this.dirty = true;
+  }
+  /** 太陽が、空の上へ帰る（光は残す）。表彰式で、手前の台や人に重ならないように */
+  async leaveSun() {
+    const s = this.suns[0].root, y = s.position.y;
+    await this.clock.tween(700, v => { s.position.y = y + 9 * v; }, inCubic);
+    s.visible = false;
+  }
+  /** 広場全体の明るさ（1 = ふだん） */
+  dim(to: number) {
+    const r = this.renderer, a = r.toneMappingExposure, b = 1.04 * to; return this.clock.tween(420, v => { r.toneMappingExposure = a + (b - a) * v; }, outCubic);
+  }
   blockAt(id: number) { return this.blocks.get(id)!.position; }
   /** 建物が、ぴょんと跳んで引っこす */
   async hopBlock(id: number, cell: number, high = 1.5, ms = 560) {
@@ -485,7 +509,7 @@ export class World {
     this.smoke.burst(to.clone().setY(0.2), 9, 1.4, 0.08);
   }
   ghostScreen(id: number) {
-    return this.ghosts[id].root.visible ? this.screen(this.ghosts[id].root.position.clone().add(new THREE.Vector3(0, 0.75, 0))) : null;
+    return this.ghosts[id].root.visible ? this.screen(this.ghosts[id].root.position.clone().add(new THREE.Vector3(0, 0.75 + (this.tall.get(id) ?? 0), 0))) : null;
   }
   touch() { this.dirty = true; }
   get heatNow() { return this.heat; }
@@ -609,7 +633,8 @@ export class World {
     this.zoom += (this.zoomTo - this.zoom) * k;
     this.look.lerp(this.lookTo, k);
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
-    const a = Math.PI / 4 + this.yaw, el = 0.84, d = this.dist / this.zoom, q = this.trauma ** 2 * this.shakeScale, T = performance.now() / 1000;
+    this.tilt += (this.tiltTo - this.tilt) * k;
+    const a = Math.PI / 4 + this.yaw, el = this.tilt, d = this.dist / this.zoom, q = this.trauma ** 2 * this.shakeScale, T = performance.now() / 1000;
     this.camera.position.set(
       this.look.x + Math.sin(a) * Math.cos(el) * d, this.look.y + Math.sin(el) * d, this.look.z + Math.cos(a) * Math.cos(el) * d
     );

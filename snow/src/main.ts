@@ -9,6 +9,7 @@
 //               { t: 'take', seq, ability }     スキルを1枚取った
 //               { t: 'seen', seq }              演出を見終わった
 //               { t: 'lobby' }                  結果の画面で、ホストが「ロビーに戻る」を押した
+import { places } from '../../src/modes/snow/engine';
 import './style.css';
 import { autoAnswer } from './auto';
 import { toParent, type FromParent } from './link';
@@ -32,7 +33,7 @@ function standIn(why: string): Hand {
       const answer = autoAnswer(v, Math.random);
       if (answer) toParent(answer);
       if (v.phase === 'result') {
-        more.textContent = `試合が終わりました。${v.game.men.map(m => `${m.name} ${m.size ? `ライフ${m.size}` : '太陽'}`).join('／')}`;
+        more.textContent = `試合が終わりました。${places(v.game).map(p => `${p.rank}位 ${p.man.name}（${p.man.size ? `ライフ${p.man.size}` : '太陽'}）`).join('／')}`;
         if (host) { const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = 'ロビーに戻る'; b.onclick = () => toParent({ t: 'lobby' }); box.append(b); }
       }
     },
