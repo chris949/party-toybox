@@ -205,7 +205,7 @@ GitHub Actions では、テストが通らないと公開しない。
 - `main` に push すると、GitHub Actions が「テスト → ビルド → GitHub Pages に公開」を行う
 - GitHub の Pages 設定の「Source」を「Deploy from a branch」から「GitHub Actions」に変える（移行の最後に一度だけ）
 - 公開URLは https://chris949.github.io/party-toybox/ （v0.20 でリポジトリ名を tier-list-wars から変えた。それまでは `…/tier-list-wars/`）
-- バージョンは `package.json` の `version` を正とし、ビルド時に画面へ埋め込む。あわせてコミットの短いID（例：`v0.9.0 (a1b2c3d)`）も出し、キャッシュのずれを見分けやすくする
+- バージョンは `package.json` の `version` を正とし（どこを上げるかは [development.md](development.md) の「版の上げ方」）、ビルド時に画面へ埋め込む。あわせてコミットの短いID（例：`v0.9.0 (a1b2c3d)`）も出し、キャッシュのずれを見分けやすくする
 - 手元での確認は `npm run dev`
 
 ---
