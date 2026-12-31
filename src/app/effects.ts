@@ -32,6 +32,7 @@ export function playStateEffects(prev: PlayerView | null, next: PlayerView) {
   }
   if (next.phase === 'result' && prev?.phase !== 'result') {
     const top = Math.max(...next.players.map(p => p.score));
+    if (next.snow && top === 0) return; // 雪だるまの日かげ取り：CPU の席が勝つと、人は全員0点（同点1位ではない）
     if (next.players.find(p => p.id === next.me)?.score === top) { center(); setTimeout(sides, 500); }
   }
 }

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>雪だるまの日かげ取り</title>
+  </head>
+  <body>
+    <!-- 雪だるまの日かげ取りの広場。パーティトイボックスの部屋の画面（src/modes/snow/screens.tsx）が、枠（iframe）の中に開く。
+         光と影の計算（three.js の部品）と見た目の決まりを、ページ全体で変えているので、別のページに分けてある -->
+    <canvas id="c" aria-label="雪の広場"></canvas>
+    <div id="heat"></div>
+    <div id="tags"></div>
+    <div id="sunsay"></div>
+    <header id="top"><div class="pill" id="round">雪だるまの日かげ取り</div><div id="fields"></div></header>
+    <div id="say" role="status"></div>
+    <aside id="players" aria-label="プレーヤー"></aside>
+    <div id="hours" aria-live="polite"></div>
+    <section id="panel"></section>
+    <div id="wait" role="status" hidden></div>
+    <aside id="menu" hidden></aside>
+    <div id="unison" role="status"></div>
+    <div id="load">広場をひろげています…</div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

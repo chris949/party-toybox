@@ -106,3 +106,13 @@ export const VS_PLAN_MS = 20_000;                   // 全員が計画を決め�
 export const VS_SHOW_MS = 2_500;                    // 解決の演出の長さ（基本）
 export const VS_SHOW_PER_EVENT_MS = 700;            // 起きたこと1つあたりに足す長さ
 export const VS_SHOW_MAX_MS = 14_000;               // 演出の長さの上限
+
+// 雪だるまの日かげ取り（src/modes/snow/README.md の20章）
+export const SNOW_MAX_PLAYERS = 6;                  // これより多いと、影が足りず、運の勝負になる
+export const SNOW_SEATS = 5;                        // 雪だるまの数の下限（人が足りない分は、CPU が埋める）
+export const SNOW_PLAN_MS = 30_000;                 // 全員が計画を決める時間
+export const SNOW_PICK_MS = 15_000;                 // スキルセレクトの、1人の持ち時間
+export const SNOW_TAKE_MS = 1_500;                  // スキルを取った瞬間の演出の長さ（次の人の持ち時間に足す）
+export const SNOW_CPU_PICK_MS = 1_800;              // CPU の番で、スキルを取るまでの間
+export const SNOW_GRACE_MS = 1_500;                 // 画面の時間切れから、ホストの締め切りまでの余裕（選びかけの計画が届くのを待つ）
+export const SNOW_SHOW_MAX_MS = 60_000;             // 全員の画面が見終わるのを待つ、いちばん長い時間

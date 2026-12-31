@@ -17,6 +17,9 @@ import type { ClassId as RaidClass } from '../modes/raid/engine';
 import type { Stamp } from '../modes/relay/stamps';
 import type { RaidVsState } from '../modes/raidvs/rules';
 import type { Look as VsLook } from '../modes/raidvs/engine';
+import type { SnowState } from '../modes/snow/rules';
+import type { Plan as SnowPlan } from '../modes/snow/engine';
+import type { Ability as SnowAbility } from '../modes/snow/skills';
 
 export interface Player {
   id: string;
@@ -33,10 +36,10 @@ export interface Player {
 export const PICK_MODES = { random: '全部からランダム', each: '作成者ごとに1つずつ' } as const;
 export type PickMode = keyof typeof PICK_MODES;
 
-export const GAME_MODES = { tier: 'ティアリスト', five: 'セレクトファイブ', fate: '運命の二者択一', haiku: 'ハイカー575', bluff: 'ブラインドブラフ', bouquet: 'ワードブーケ', blend: 'まぎれろ！', bomb: '爆弾まわし', relay: 'スタンプ伝言', raid: 'ダイスレイド', raidvs: 'ダイスレイドVS' } as const;
+export const GAME_MODES = { tier: 'ティアリスト', five: 'セレクトファイブ', fate: '運命の二者択一', haiku: 'ハイカー575', bluff: 'ブラインドブラフ', bouquet: 'ワードブーケ', blend: 'まぎれろ！', bomb: '爆弾まわし', relay: 'スタンプ伝言', raid: 'ダイスレイド', raidvs: 'ダイスレイドVS', snow: '雪だるまの日かげ取り' } as const;
 export type GameMode = keyof typeof GAME_MODES;
 // まだ作っている途中のモード：ロビーの一覧・ホームのあそびかた・タイトル画面には出さない（動作確認の ?dev のときだけ、ロビーに出す）
-export const HIDDEN_MODES: readonly GameMode[] = ['raidvs'];
+export const HIDDEN_MODES: readonly GameMode[] = ['raidvs', 'snow'];
 export const PUBLIC_MODES = (Object.keys(GAME_MODES) as GameMode[]).filter(k => !HIDDEN_MODES.includes(k));
 
 // ホストだけが持つ部屋の状態
@@ -78,7 +81,7 @@ export interface RoomState {
   topicsBy: Record<string, Topic[]>;
   fivesBy: Record<string, FiveTopic[]>; // セレクトファイブのお題
   fatesBy: Record<string, FateQuestion[]>; // 運命の二者択一の問題
-  game: TierState | FiveState | FateState | HaikuState | BluffState | BouquetState | BlendState | BombState | RelayState | RaidState | RaidVsState | null; // null = ロビー
+  game: TierState | FiveState | FateState | HaikuState | BluffState | BouquetState | BlendState | BombState | RelayState | RaidState | RaidVsState | SnowState | null; // null = ロビー
 }
 
 // 状態を進める操作。from は操作した人（タイマーはホスト）
@@ -114,10 +117,13 @@ export type Action =
   | { t: 'vsBoss'; look: VsLook | null }         // ダイスレイドVS：ロビーで、魔王に立候補する（null で取り下げ）
   | { t: 'vsPlan'; plan: unknown }               // ダイスレイドVS：このラウンドの計画（中身は、ルールの側で直す）
   | { t: 'vsPeek'; target: number }              // ダイスレイドVS：見破り・千里眼を使う
+  | { t: 'snowPlan'; seq: number; plan: SnowPlan }        // 雪だるまの日かげ取り：このラウンドの計画
+  | { t: 'snowTake'; seq: number; ability: SnowAbility }  // 雪だるまの日かげ取り：スキルを1枚取る
+  | { t: 'snowSeen'; seq: number }                       // 雪だるまの日かげ取り：演出を見終わった
   | { t: 'relayDraw'; step: number; stamps: Stamp[] } // スタンプ伝言：絵を出す
   | { t: 'relayGuess'; step: number; text: string }   // スタンプ伝言：言葉で答える
   | { t: 'toss'; round: number; to: string }      // 爆弾まわし：正解を当てたあと、爆弾を渡す
-  | { t: 'tick' }                                  // まぎれろ！：位置を進める／爆弾まわし：導火線を進める（ホストのタイマーが出す）
+  | { t: 'tick' }                                  // まぎれろ！：位置を進める／爆弾まわし：導火線を進める など（ホストのタイマーが出す）
   | { t: 'go'; round: number; x: number; z: number } // まぎれろ！：かくれる人の行き先
   | { t: 'grab'; round: number }                   // まぎれろ！：ほしを取る
   | { t: 'shoot'; round: number; i: number }       // まぎれろ！：「これが人だ」と撃つ

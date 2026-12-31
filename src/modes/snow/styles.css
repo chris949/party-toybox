@@ -1,0 +1,12 @@
+/* 雪だるまの日かげ取り：広場のページを、画面いっぱいの枠で出す（上の細い帯に、タイトルと「退出」が残る） */
+.snow-frame { position: fixed; inset: 56px 0 0 0; z-index: 40; background: #5a689f; }
+.snow-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+/* ロビー：スキルとユニゾンの一覧 */
+.snow-book { margin-top: 12px; }
+.snow-book summary { cursor: pointer; font-weight: 800; }
+.snow-book h3 { margin: 12px 0 6px; font-size: 14px; }
+.snow-book ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.snow-book li { display: grid; grid-template-columns: 34px 1fr; gap: 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--field); font-size: 12px; }
+.snow-book i { grid-row: span 2; font-style: normal; font-size: 24px; line-height: 1.4; }
+.snow-book b { font-size: 14px; }
+.snow-book small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }

@@ -76,13 +76,15 @@ party-toybox/
       random.ts / text.ts 乱数（テストで結果を固定できるよう、外から差し込む）／入力された文字を整える
     modes/
       index.ts            モードの一覧
-      tier/ five/ fate/ haiku/ bluff/ bouquet/ blend/ bomb/ relay/ raid/   ← モードごとのフォルダ（下の表）
+      tier/ five/ fate/ haiku/ bluff/ bouquet/ blend/ bomb/ relay/ raid/ raidvs/ snow/   ← モードごとのフォルダ（下の表）
     net/                  P2P 通信（host.ts：ホスト側と CPU の参加者／guest.ts：参加者側／protocol.ts：メッセージの形と検査）
     ui/                   共通の画面部品
     audio/                BGM・効果音（snes/ は内蔵のスーファミ風音源）
     storage/              お題・名前・設定の保存
     styles/app.css        共通のデザイン（色・角丸・ボタン・カードなど）
   raid/                   ダイスレイドの盤面のページ（別ページ。部屋の画面が、枠の中に開く。絵は public/raid/）
+  snow/                   雪だるまの日かげ取りの広場のページ（同じく別ページ。素材は public/snow/。ルールは src/modes/snow/ のものを読む）
+  scripts/                素材を作る・強さを測る道具（ゲームには入らない）
   tests/                  ルールの自動テストとシミュレーション（<モード>.rules.test.ts、bots.test.ts など）
   e2e/                    画面の通しテスト（<モード>.spec.ts。共通の操作は helpers.ts）
   docs/                   共通の仕様書（spec.md）・バックログ・テスト記録・この文書
