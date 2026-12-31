@@ -6,7 +6,7 @@ import { startErrorOf } from '../src/core/room';
 import { viewFor } from '../src/core/view';
 import { normalizeView, parseAction } from '../src/net/protocol';
 import { sanitizeAbility, sanitizePlan } from '../src/modes/snow/actions';
-import { bodyOf, cellAt, DIRS, guess, judge, newGame, openCells, paceOf, places, resolve, spent, take, wrap, type Outcome, type Plan, type Size, type State } from '../src/modes/snow/engine';
+import { bodyOf, cellAt, DIRS, guess, judge, needOf, newGame, offer, openCells, paceOf, places, resolve, spent, take, wrap, type Outcome, type Plan, type Size, type State } from '../src/modes/snow/engine';
 import { cardsLeft, pickerOf, type SnowState } from '../src/modes/snow/rules';
 import { SHADE } from '../src/modes/snow/shade';
 import { ABILITY_IDS, ONCE, type Ability } from '../src/modes/snow/skills';
@@ -104,10 +104,10 @@ describe('雪だるまの日かげ取り：1ラウンド', () => {
 
 describe('雪だるまの日かげ取り：スキル', () => {
   const at = (a: number, b: number) => Math.hypot(SHADE.cells[a][0] - SHADE.cells[b][0], SHADE.cells[a][1] - SHADE.cells[b][1]);
-  interface Setup { got?: Record<number, Ability[]>; size?: Record<number, Size>; hours?: number[]; pair?: boolean; edit?: (s: State) => void }
+  interface Setup { got?: Record<number, Ability[]>; size?: Record<number, Size>; hours?: number[]; pair?: boolean; edit?: (s: State) => void; /** 盤面と、くじの番号 */ seed?: number; /** 立ち方を、何通り目から選ぶか */ skip?: number }
   /** 太陽が止まったとき、want のとおり日なた（☀）・日かげ（☂）になるマスへ全員を立たせて、1ラウンド回す。pair なら、0番と1番はとなりどうし（ほかは離す） */
-  function play1(want: string, { got = {}, size = {}, hours = [], pair = false, edit }: Setup = {}) {
-    const n = [...want].length, lit = [...want].map(c => c === '☀');
+  function play1(want: string, { got = {}, size = {}, hours = [], pair = false, edit, seed = 1, skip = 0 }: Setup = {}) {
+    const turn = (list: number[], k: number) => [...list.slice(k), ...list.slice(0, k)], n = [...want].length, lit = [...want].map(c => c === '☀');
     let s = game(n);
     for (const [id, list] of Object.entries(got)) for (const a of list) s = take(s, Number(id), a, SHADE, seeded(1)).state;
     s.men.forEach(m => { m.size = size[m.id] ?? 4; if (!m.size) m.cell = -1; });
@@ -117,7 +117,7 @@ describe('雪だるまの日かげ取り：スキル', () => {
       const men = s.men.map((m, i) => (i < cells.length ? { ...m, cell: cells[i] } : { ...m, size: 0 as Size, cell: -1 })), st = { ...s, dir, men };
       return cells.every((_, i) => !men[i].size || judge(SHADE, st, men[i], null).safe === !lit[i]);
     };
-    const put = (i: number): boolean => i === n || (s.men[i].size ? openCells(s, SHADE) : [-1]).some(c => {
+    const put = (i: number): boolean => i === n || (s.men[i].size ? turn(openCells(s, SHADE), i ? 0 : skip) : [-1]).some(c => {
       if (c >= 0 && cells.some((q, k) => q >= 0 && (pair && i === 1 && k === 0 ? at(q, c) !== 1 : at(q, c) < 1.9))) return false;
       cells.push(c);
       if (fits() && put(i + 1)) return true;
@@ -125,7 +125,7 @@ describe('雪だるまの日かげ取り：スキル', () => {
       return false;
     });
     if (!put(0)) throw new Error('条件に合う立ち方がない');
-    const r = resolve(s, cells.map((c, i) => plan(c, hs[i])), SHADE, seeded(1)), out = (r.steps.find(x => x.t === 'judge') as { out: Outcome[] }).out;
+    const r = resolve(s, cells.map((c, i) => plan(c, hs[i])), SHADE, seeded(seed)), out = (r.steps.find(x => x.t === 'judge') as { out: Outcome[] }).out;
     return { s, r, out, cells };
   }
   const summer = (s: State) => { s.fields.push({ kind: 'summer', owner: s.men.length - 1, left: 3, big: false }); };
@@ -135,7 +135,7 @@ describe('雪だるまの日かげ取り：スキル', () => {
     expect(a.r.state.men.map(m => m.size)).toEqual([3, 2, 4, 4]);
     expect(a.out[0].by).toBe('armor');
     const b = play1('☂☂☂☂', { got: { 0: ['sumo'], 1: ['armor'] }, pair: true });
-    expect(b.r.steps.filter(x => x.t === 'firm')).toEqual([{ t: 'firm', by: 0, id: 1 }]);
+    expect(b.r.steps.filter(x => x.t === 'firm')).toEqual([{ t: 'firm', by: 0, id: 1, how: 'sumo' }]);
     expect(b.r.state.men[1].cell).toBe(b.cells[1]);
   });
   it('ミラーコート：溶けると、となりの助かった人も溶ける。だれもいなければ、回数は減らない', () => {
@@ -208,6 +208,163 @@ describe('雪だるまの日かげ取り：スキル', () => {
       expect(taken.inside).not.toContain('parasol');
       expect(state.men[0].got).toEqual(['parasol', 'gift', ...taken.inside]);
     }
+  });
+  it('ペンギンバディ：本人が日なたでも、ペンギンが影なら助かる。3ラウンドで終わる', () => {
+    let saved = 0;
+    for (let i = 0; i < 40; i++) {
+      const a = play1('☀☂☂☂', { got: { 0: ['penguin'] }, seed: i }), pals = a.r.steps.find(x => x.t === 'pals') as { id: number; cells: number[] };
+      expect(pals.id).toBe(0);
+      expect(pals.cells).toHaveLength(1);
+      expect(at(pals.cells[0], a.r.state.men[0].cell)).toBeLessThan(1.5);
+      expect([...a.s.town.map(b => b.cell), ...a.cells]).not.toContain(pals.cells[0]);
+      if (a.out[0].safe) { saved++; expect(a.out[0].by).toBe('penguin'); }
+      expect(a.r.state.men[0]).toMatchObject({ penguin: 2, pals: [] });
+    }
+    expect(saved).toBeGreaterThan(5);
+    expect(saved).toBeLessThan(40);
+  });
+  it('スノーウォール：日なたの本人と、となりの人を守る。日かげなら使わない', () => {
+    const a = play1('☀☀☀☂', { got: { 0: ['wall'] }, pair: true });
+    expect(a.r.steps.find(x => x.t === 'wall')).toEqual({ t: 'wall', id: 0, saves: [0, 1] });
+    expect(a.r.state.men.map(m => m.size)).toEqual([4, 4, 3, 4]);
+    expect(a.r.state.men[0]).toMatchObject({ wall: 1, guard: null });
+    expect(a.r.state.men.map(m => m.safe)).toEqual([0, 0, 0, 1]);
+    // となりにだれもいなければ、立たない
+    expect(play1('☀☂☂☂', { got: { 0: ['wall'] } }).r.state.men[0]).toMatchObject({ size: 3, wall: 2 });
+    expect(play1('☂☂☂☂', { got: { 0: ['wall'] } }).r.state.men[0].wall).toBe(2);
+  });
+  it('クラウドカバー：影の点が2つ足りなくても助かる。となりの人にもかかり、3ラウンドで晴れる', () => {
+    const s = game(4), need = (st: State, id: number) => needOf(st, st.men[id], null);
+    const t = take(s, 0, 'cloud', SHADE, seeded(1)).state;
+    expect(need(t, 0)).toBe(Math.max(1, need(s, 0) - 2));
+    // となりの人の分は、judge が見る：雲を消すと助からない人が、雲の下なら助かる場面がある
+    let under = 0;
+    for (let dir = 0; dir < DIRS; dir++) for (const c of openCells(s, SHADE)) {
+      const near = openCells(s, SHADE).find(q => at(q, c) === 1); if (near == null) continue;
+      const men = s.men.map((m, i) => ({ ...m, size: (i < 2 ? 4 : 0) as Size, cell: i === 0 ? near : i === 1 ? c : -1 }));
+      const st = { ...s, dir, men }, bare = judge(SHADE, st, men[1], null).safe, on = { ...st, men: men.map((m, i) => (i ? m : { ...m, cloud: 3 })) };
+      const cov = judge(SHADE, on, on.men[1], null).safe;
+      expect(cov || !bare).toBe(true);
+      under += +(cov && !bare);
+    }
+    expect(under).toBeGreaterThan(10);
+    expect(play1('☂☂☂☂', { got: { 0: ['cloud'] } }).r.state.men[0].cloud).toBe(2);
+  });
+  it('スノースレッド：となりの影へすべり込んで助かり、次のラウンドは休む', () => {
+    let slid = 0;
+    for (let i = 0; i < 30; i++) {
+      const a = play1('☀☂☂☂', { got: { 0: ['sled'] }, seed: i, skip: i }), step = a.r.steps.find(x => x.t === 'slide');
+      if (!step) continue;
+      slid++;
+      expect(step).toMatchObject({ id: 0, sled: true });
+      expect(a.out[0]).toMatchObject({ safe: true, after: 4 });
+      expect(a.r.state.men[0].rest.sled).toBe(1);
+    }
+    expect(slid).toBeGreaterThan(3);
+    expect(play1('☀☂☂☂', { got: { 0: ['sled'] }, edit: s => { s.men[0].rest.sled = 1; } }).r.state.men[0]).toMatchObject({ size: 3, rest: { sled: 0 } });
+  });
+  it('ハウスステイ：1回だけ、建物の中で助かる。ミラーコートの光も届かない', () => {
+    const a = play1('☀☂☂☂', { got: { 0: ['stay'] } });
+    expect(a.out[0]).toMatchObject({ safe: true, after: 4 });
+    expect(a.r.state.men[0]).toMatchObject({ stay: 0, guard: null });
+    const home = a.r.steps.find(x => x.t === 'stay') as { block: number };
+    expect(a.s.town.find(q => q.id === home.block)!.type).not.toMatch(/tree|big/);
+    const b = play1('☀☀☂☂', { got: { 0: ['mirror'], 1: ['stay'] }, pair: true });
+    expect(b.r.state.men.map(m => m.size)).toEqual([3, 4, 4, 4]);
+    expect(b.r.state.men[0].mirror).toBe(2);
+  });
+  it('コピーキャット：1位（自分が1位なら2位）のスキルをまねる。何もなければ、スノーチャージ', () => {
+    const s = game(4); s.men.forEach((m, i) => { m.size = [2, 4, 3, 3][i] as Size; });
+    const none = take(s, 0, 'copy', SHADE, seeded(1));
+    expect(none.taken).toMatchObject({ from: 1, inside: ['heal'], after: 3 });
+    const t = take(s, 1, 'parasol', SHADE, seeded(1)).state;
+    expect(take(t, 0, 'copy', SHADE, seeded(1))).toMatchObject({ taken: { from: 1, inside: ['parasol'] } });
+    expect(take(t, 1, 'copy', SHADE, seeded(1)).taken.from).toBe(2);
+  });
+  it('マグネットプル：2マス先の人を1マス引き寄せる。となりの人と、アイスアーマーの人は動かない', () => {
+    const go = (d: number, got: Record<number, Ability[]>) => {
+      for (let i = 0; i < 200; i++) {
+        const s0 = game(4, i); let s = s0; for (const [id, l] of Object.entries(got)) for (const a of l) s = take(s, Number(id), a, SHADE, seeded(1)).state;
+        const open = openCells(s, SHADE), a = open.find(c => open.some(q => at(q, c) === d && SHADE.cells[q][0] === SHADE.cells[c][0] && (d === 1 || open.some(m => at(m, c) === 1 && at(m, q) === 1)))); if (a == null) continue;
+        const b = open.find(q => at(q, a) === d && SHADE.cells[q][0] === SHADE.cells[a][0] && (d === 1 || open.some(m => at(m, a) === 1 && at(m, q) === 1)))!;
+        const off = open.filter(c => at(c, a) > 3.5 && at(c, b) > 3.5); const [c, e] = [off[0], off.find(q => at(q, off[0]) > 3)!]; if (c == null || e == null) continue;
+        return { r: resolve(s, [a, b, c, e].map(q => plan(q)), SHADE, seeded(1)), a, b };
+      }
+      throw new Error('条件に合う立ち方がない');
+    };
+    const x = go(2, { 0: ['magnet'] }), pull = x.r.steps.find(q => q.t === 'pull') as { by: number; id: number; to: number };
+    expect(pull).toMatchObject({ by: 0, id: 1 });
+    expect(at(pull.to, x.a)).toBe(1);
+    expect(go(1, { 0: ['magnet'] }).r.steps.some(q => q.t === 'pull')).toBe(false);
+    const y = go(2, { 0: ['magnet'], 1: ['armor'] }).r.steps;
+    expect(y.some(q => q.t === 'pull')).toBe(false);
+    expect(y).toContainEqual({ t: 'firm', by: 0, id: 1, how: 'magnet' });
+  });
+  it('バウンドボディ：同じマスの取り合いに、スノータックルよりも強い。押してきた人が、はね返る', () => {
+    const s = take(take(game(3), 0, 'sumo', SHADE, seeded(1)).state, 1, 'bound', SHADE, seeded(1)).state, c = openCells(s, SHADE)[0];
+    const r = resolve(s, s.men.map(() => plan(c)), SHADE, seeded(2)), hop = r.steps.filter(x => x.t === 'bounce');
+    expect(hop.map(x => (x as { id: number }).id).sort()).toEqual([0, 2]);
+    hop.forEach(x => expect(x).toMatchObject({ by: 1 }));
+    const b = play1('☂☂☂☂', { got: { 0: ['sumo'], 1: ['bound'] }, pair: true }), push = b.r.steps.filter(x => x.t === 'push');
+    push.forEach(x => expect(x).toMatchObject({ by: 1, id: 0, how: 'bound' }));
+    expect(b.r.state.men[1].cell).toBe(b.cells[1]);
+  });
+  it('スノーボム：前に立っていたマスが爆発し、まわりに来た人が飛ぶ。持ち主は飛ばない', () => {
+    const s = take(game(3), 0, 'bomb', SHADE, seeded(1)).state, open = openCells(s, SHADE);
+    const hole = open.find(c => open.filter(q => at(q, c) === 1).length >= 2)!, near = open.find(q => at(q, hole) === 1)!, off = open.filter(c => at(c, hole) > 3);
+    s.men[0].cell = hole;
+    const r = resolve(s, [plan(off[0]), plan(near), plan(off.find(c => at(c, off[0]) > 1.5)!)], SHADE, seeded(1));
+    expect(r.steps.find(x => x.t === 'blast')).toEqual({ t: 'blast', by: 0, cell: hole });
+    r.steps.filter(x => x.t === 'push').forEach(x => expect(x).toMatchObject({ by: 0, id: 1, far: true, how: 'bomb' }));
+    const calm = resolve(s, [plan(hole), plan(off[0]), plan(off.find(c => at(c, off[0]) > 1.5)!)], SHADE, seeded(1));
+    expect(calm.steps.some(x => x.t === 'blast')).toBe(false);
+  });
+  it('ビルドアップ：となりの空いたマスに塔が建ち、町に残る', () => {
+    for (let i = 0; i < 30; i++) {
+      const s = game(5, i), { state, taken } = take(s, 0, 'build', SHADE, seeded(i));
+      expect(state.town).toHaveLength(s.town.length + 1);
+      const b = state.town[state.town.length - 1];
+      expect(taken.built).toEqual([b.id]);
+      expect(b.type).toBe('tower');
+      expect(new Set(state.town.map(q => q.cell)).size).toBe(state.town.length);
+      expect(state.men.map(m => m.cell)).not.toContain(b.cell);
+    }
+  });
+  it('ビルドアップ：自分の塔のおかげで助かったときだけ、ライフ+1（ほかの人は増えない）', () => {
+    let mine = 0;
+    for (let i = 0; i < 300; i++) {
+      const s = take(game(4, i % 20), 0, 'build', SHADE, seeded(i)).state; s.men.forEach(m => { m.size = 2; });
+      const open = openCells(s, SHADE), rnd = seeded(i), r = resolve(s, s.men.map(() => plan(open[Math.floor(rnd() * open.length)])), SHADE, rnd), out = (r.steps.find(x => x.t === 'judge') as { out: Outcome[] }).out;
+      expect(out.slice(1).every(o => !o.gains.includes('build'))).toBe(true);
+      if (!out[0].gains.includes('build')) continue;
+      mine++;
+      expect(out[0]).toMatchObject({ safe: true, after: 3 });
+    }
+    expect(mine).toBeGreaterThan(5);
+  });
+  it('スキルセレクト：太陽が激しくなる札が、半分より多い回で混ざる。札は人数ぶんで、かぶらない', () => {
+    let hot = 0;
+    for (let i = 0; i < 400; i++) {
+      const c = offer(game(5, i), seeded(i));
+      expect(new Set(c).size).toBe(5);
+      hot += Number(c.some(a => a === 'summer' || a === 'twin' || a === 'beam'));
+    }
+    expect(hot / 400).toBeGreaterThan(0.6);
+  });
+  it('ペンギンパレードは4羽、チェーンリアクションは引き寄せてから、まとめて飛ばす', () => {
+    const open = openCells(game(4), SHADE);
+    const fuse = (f: 'parade' | 'chain', got: Ability[]) => {
+      let s = game(4); for (const a of got) s = take(s, 0, a, SHADE, seeded(1)).state;
+      s.men[0].cell = -1; s.men[0].cell = open[open.length - 1];
+      return resolve(s, s.men.map((_, i) => plan(open[Math.floor(open.length / 2) + i], 2, i ? {} : { unison: [f] })), SHADE, seeded(1));
+    };
+    const p = fuse('parade', ['penguin', 'sled']);
+    expect(p.steps.some(x => x.t === 'unison')).toBe(true);
+    expect((p.steps.find(x => x.t === 'pals') as { cells: number[] }).cells.length).toBeGreaterThan(1);
+    const c = fuse('chain', ['bomb', 'magnet']).steps, last = c.map(x => x.t).lastIndexOf('blast');
+    expect(last).toBeGreaterThanOrEqual(0);
+    expect(c[last]).toMatchObject({ by: 0, chain: true });
+    c.slice(last + 1).filter(x => x.t === 'push').forEach(x => expect(x).toMatchObject({ far: true }));
   });
   it('1つで足りるスキルを2つ目に取ると、スノーチャージに変わる', () => {
     for (const a of ONCE) {

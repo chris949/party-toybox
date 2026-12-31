@@ -1,5 +1,5 @@
 // 計画を決める画面：立つマス・進める時間・ユニゾンの発動。決定するまで、ほかの人には何も見せない
-import { alive, describe, DIRS, glared, guess, inBeam, maxHours, minHours, paceOf, ready, spent, suns, wallSafe, wrap } from '../../../src/modes/snow/engine';
+import { alive, describe, DIRS, glared, guess, has, inBeam, maxHours, minHours, paceOf, ready, spent, suns, wallSafe, wrap } from '../../../src/modes/snow/engine';
 import { FUSIONS, type Ability } from '../../../src/modes/snow/skills';
 import type { SnowView } from '../../../src/modes/snow/view';
 import { SNOW_PLAN_MS } from '../../../src/core/constants';
@@ -75,6 +75,7 @@ export function openPlan(v: SnowView, end: number) {
   const hint = sun ? (me.phoenix ? 'フェニックス：だれも溶かせなくても、このラウンドの終わりに戻れる。' : '') + '赤い枠に光が当たる。広場のまわりを押すか、太陽をつかんで動かす。みんながどこへ跳ぶかは、まだ分からない' : [
     `その時刻に、あなたが影に入れるマス。全員の合計で ${A}〜${B}時間進む（輪の赤い辺りが有力）`,
     suns(st).length > 1 ? '弟の太陽は、どこへ行くか分からない' : '',
+    st.men.some(m => m.id !== ME && m.size && has(m, 'bomb')) ? '赤い四角の中に行くと、爆弾で飛ばされる' : '',
     foes ? `リベンジサンが${foes}人：光はまん中を通るので、外側ほど当たりにくい` : '',
     can.length ? 'ユニゾンの予約は、ほかの人には見えない' : '',
   ].filter(Boolean).join('。');

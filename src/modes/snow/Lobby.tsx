@@ -5,7 +5,7 @@ import { SNOW_MAX_PLAYERS, SNOW_SEATS } from '../../core/constants';
 import { ABILITIES, ABILITY_IDS, FUSIONS, FUSION_IDS } from './skills';
 
 /** 数が多いので、札の色と同じ種類ごとに分ける */
-const KINDS = [['self', '自分に効く'], ['town', '建物と木に効く'], ['field', '広場ぜんたいに効く'], ['sun', '太陽に効く']] as const;
+const KINDS = [['self', '自分に効く'], ['foe', 'ほかの人に効く'], ['town', '建物と木に効く'], ['field', '広場ぜんたいに効く'], ['sun', '太陽に効く']] as const;
 export function SnowLobby() {
   return <>
     <p className="muted small" style={{ margin: '16px 0 0' }}>2〜{SNOW_MAX_PLAYERS}人。雪だるまが{SNOW_SEATS}体に足りない分は、CPU が入ります（8ラウンド・約10分）</p>

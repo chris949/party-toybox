@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { ABILITIES } from '../../../src/modes/snow/skills';
 import { inOut, outCubic } from '../clock';
-import { alive, applyStep, field, glared, has, judge, paceOf, suns, type Fall, type Gain, type Outcome, type State, type Step } from '../../../src/modes/snow/engine';
+import { alive, applyStep, field, glared, has, judge, paceOf, suns, type Fall, type Gain, type Outcome, type Shove, type State, type Step } from '../../../src/modes/snow/engine';
 import type { Last } from '../../../src/modes/snow/rules';
 import { TUNE } from '../../../src/modes/snow/tune';
 import { sfx } from '../sfx';
-import { acting, at, busy, clock, focus, G, name, one, rnd, say, shade, shake, sizeOf, sunSay, world } from '../stage';
+import { acting, at, busy, clock, focus, G, inside, name, one, plant, props, rnd, say, shade, shake, sizeOf, sunSay, world } from '../stage';
 import type { Snowman } from '../three/snowman';
 import { comeback, turnSun } from './ghost';
 import { countHours, endHours, rollHours } from './hours';
@@ -20,6 +20,10 @@ const FALL_NAME: Record<Fall, string> = {
 const SHAKE: Partial<Record<Fall, [number, number]>> = { plank: [1090, 0.55], burst: [900, 0.6], headroll: [590, 0.35], slide: [1050, 0.35] },
   SUN_BURN = ['焼けろォ！', 'アチチの時間だ', 'ジュワッといくぜ', '溶けちまいな！'];
 
+const PUSH: Record<Shove, (by: string, id: string) => string> = {
+  sumo: by => `${by}のタックル！`, billiard: (by, id) => `${by}のビリヤード！ ${id}が吹っとぶ！`, bomb: (_, id) => `${id}が吹っとんだ！`, chain: (_, id) => `${id}が吹っとんだ！`,
+  bound: (by, id) => `🦔 ${by}が、${id}をはね返した！`, ram: (_, id) => `${id}が、建物に押し出された！`,
+};
 /** last の出来事を、起きる前の盤面から順に見せる。state は、終わったあとの盤面 */
 export async function replay(last: Extract<Last, { t: 'round' }>, state: State) {
   const st = G.st = last.before, live = structuredClone(st), men = G.men, { steps, cells, hours } = last;
@@ -75,7 +79,7 @@ export async function replay(last: Extract<Last, { t: 'round' }>, state: State) 
   G.st = state;
   for (const s of after) if (s.t === 'back') await show(s, live); world.hideGhosts();
   for (const s of after) if (s.t !== 'back') await show(s, live);
-  men.forEach((m, i) => { mark(i, null); m.mood('normal'); }); refresh(state); focus(null); await clock.wait(380);
+  men.forEach((m, i) => { mark(i, null); m.mood('normal'); }); plant(state); refresh(state); focus(null); await clock.wait(380);
 }
 async function sunRun(from: number, total: number, hours: number[], paces: number[]) {
   await rollHours(hours, from, paces); world.mood('march'); const pace = Math.min(260, 2500 / Math.max(1, total));
@@ -134,6 +138,11 @@ async function show(s: Step, live: State) {
     break;
     case 'back': say(s.size > 1 ? `🐦 フェニックス！ ${name(s.id)}、よみがえる！` : `${name(s.id)}、カムバック！`, 1500); if (s.size > 1) world.ember.burst(at(s.cell), 40, 3.4, 0.06); await comeback(s.id, s.cell, s.size); life(s.id, s.size); break;
     case 'slide': {
+      if (s.sled) {
+        say(`🛷 ${name(s.id)}、そりで影へ！`, 1000);
+        const off = props.ride(men[s.id].root); await acting(men[s.id], () => men[s.id].glide(at(s.to))); off();
+        break;
+      }
       const mine = field(live, 'ice')?.owner === s.id;
       say(mine ? `${name(s.id)}、影へすべり込んだ！` : `${name(s.id)}、つるっ！`, 900);
       await acting(men[s.id], () => men[s.id].glide(at(s.to)));
@@ -141,21 +150,48 @@ async function show(s: Step, live: State) {
     }
     case 'bounce': sfx.boing();
     world.trauma = 0.4;
-    say(`${name(s.id)}、はじき出された！`, 900);
+    say(s.by == null ? `${name(s.id)}、はじき出された！` : PUSH.bound(name(s.by), name(s.id)), 900);
     await acting(men[s.id], () => men[s.id].hop(at(s.to), 1.7, 600, Math.PI * 2));
     break;
     case 'push': {
-      say(s.far ? `${name(s.by)}のビリヤード！ ${name(s.id)}が吹っとぶ！` : `${name(s.by)}のタックル！`, 1000);
-      await acting(men[s.by], () => men[s.by].shove(men[s.id].root.position));
+      say(PUSH[s.how](name(s.by), name(s.id)), 1000);
+      if (s.how === 'sumo' || s.how === 'billiard' || s.how === 'bound') await acting(men[s.by], () => men[s.by].shove(men[s.id].root.position));
       shake(s.far ? 0.7 : 0.45);
       if (s.far) sfx.pop();
       await acting(men[s.id], () => (s.far ? men[s.id].glide(at(s.to), 760) : men[s.id].hop(at(s.to), 0.6, 380, Math.PI * 2)));
       break;
     }
     case 'firm': say(`${name(s.id)}は、びくともしない！`, 1000);
-    await acting(men[s.by], () => men[s.by].shove(men[s.id].root.position));
+    if (s.how === 'sumo' || s.how === 'billiard') await acting(men[s.by], () => men[s.by].shove(men[s.id].root.position));
     await acting(men[s.id], () => men[s.id].firm());
     break;
+    case 'blast': {
+      say(s.chain ? `🧨 チェーンリアクション！！` : `💣 ${name(s.by)}の爆弾が、ドカン！`, 1200);
+      await props.boom(s.by, at(s.cell));
+      break;
+    }
+    case 'pull': say(`🧲 ${name(s.by)}が、${name(s.id)}を引き寄せた！`, 1000);
+    await props.magnet(men[s.by].root.position, men[s.id].root.position);
+    await acting(men[s.id], () => men[s.id].glide(at(s.to), 420));
+    break;
+    case 'pals': say(s.cells.length > 1 ? `🐧 ペンギンパレード！ ${s.cells.length}羽が散らばった！` : `🐧 ${name(s.id)}のとなりに、ペンギン！`, 1100);
+    await props.land(s.id, s.cells.map(at));
+    break;
+    case 'wall': {
+      const also = s.saves.filter(i => i !== s.id);
+      say(`🧱 ${name(s.id)}の雪の壁！${also.length ? ` ${also.map(name).join('と')}まで守った！` : ''}`, 1500);
+      await props.raise(at(live.men[s.id].cell), world.suns[0].root.position);
+      await clock.wait(also.length ? 500 : 200);
+      break;
+    }
+    case 'stay': {
+      const m = men[s.id], b = world.blockOf(s.block);
+      say(`🚪 ${name(s.id)}、建物の中に隠れた！`, 1300);
+      await acting(m, () => m.hop(b.position.clone(), 1.5, 460));
+      m.root.visible = false; inside.set(s.id, { home: b.position.clone(), back: at(live.men[s.id].cell) });
+      await props.gulp(b);
+      break;
+    }
     case 'walk': say(`ホームガード！ 建物が${name(s.owner)}をかばう！`, 1300);
     await world.hopBlock(s.block, s.to, 1.7);
     if (s.ram) { world.trauma = 0.9; sfx.pop(); } break;
@@ -203,13 +239,14 @@ async function show(s: Step, live: State) {
   }
 }
 const WHY: Record<Gain, string> = {
+  build: 'ビルドアップ',
   cold: 'ディープフリーズ', igloo: 'アイスドーム', tree: 'ギガツリーの恵み', lucky: 'ラッキーナンバー', roller: 'ハイローラー', drain: 'ヒートドレイン', steal: '横取り',
 };
 /** 判定。太陽が本気を出し、日なたの人から順に崩れる */
 async function burn(all: Outcome[]) {
   // はね返った光で溶ける人（mirror）は、ミラーコートの持ち主が溶けたあとに見せる
   const out = all.filter(o => o.before), men = G.men, first = out.filter(o => o.mirror == null), hit = first.filter(o => o.fall),
-    helped = out.find(o => o.shield != null), warded = first.filter(o => o.ward), saved = (['parasol', 'small'] as const).find(a => out.some(o => o.safe && o.by === a));
+    helped = out.find(o => o.shield != null), warded = first.filter(o => o.ward), saved = (['penguin', 'cloud', 'parasol', 'small'] as const).find(a => out.some(o => o.safe && o.by === a));
   world.mood('burn');
   sfx.rumble();
   if (hit.length || warded.length) { sunSay(one(SUN_BURN), 1200); sfx.sizzle(); } world.heatTo = 1;
@@ -230,6 +267,7 @@ async function burn(all: Outcome[]) {
   world.mood('cool');
   focus(null);
   world.heatTo = 0.1;
+  await Promise.all([props.leave(), ...[...inside.keys()].map(comeOut)]);
   for (const o of out)
     if (o.gains.length) {
       say(o.gains.every(g => g === 'steal') ? `${name(o.id)}、ライフをうばった！` : `${name(o.id)}、${o.gains.map(g => WHY[g]).join('＋')}！ ライフ+${o.gains.length}`, 1200);
@@ -237,6 +275,12 @@ async function burn(all: Outcome[]) {
       await acting(m, () => (m.flat ? m.refreeze(sizeOf(o.id, o.after)) : m.grow(sizeOf(o.id, o.after))));
       life(o.id, o.after);
     }
+}
+/** 隠れていた人が、建物から飛び出して、元のマスに戻る */
+async function comeOut(id: number) {
+  const m = G.men[id], { home, back } = inside.get(id)!;
+  inside.delete(id); m.root.position.copy(home); m.root.visible = true;
+  await acting(m, () => m.hop(back, 1.4, 460));
 }
 /** 身代わりがあって、日なたでも溶けなかった人 */
 async function ward(list: Outcome[]) {

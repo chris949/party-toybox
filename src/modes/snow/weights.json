@@ -2,262 +2,356 @@
  "games": 9000,
  "abilities": {
   "heal": {
-   "win": -2.3,
-   "guard": 0.14,
-   "attack": -0.15,
-   "comeback": -0.1,
+   "win": -1.1,
+   "guard": 0.08,
+   "attack": -0.1,
+   "comeback": -2.5,
    "show": 0.9,
-   "se": 0.4
+   "se": 0.5
   },
   "hat": {
-   "win": 1.7,
-   "guard": 0.28,
-   "attack": -0.13,
-   "comeback": -4.7,
+   "win": 3.8,
+   "guard": 0.27,
+   "attack": -0.06,
+   "comeback": -6.4,
    "show": 1.1,
    "se": 0.5
   },
   "parasol": {
-   "win": 0.5,
-   "guard": 0.03,
-   "attack": -0.13,
-   "comeback": -2.3,
-   "show": 0.5,
-   "se": 0.5
-  },
-  "freeze": {
-   "win": -0.8,
-   "guard": 0.11,
-   "attack": -0.09,
-   "comeback": 2.2,
-   "show": 0.6,
-   "se": 0.5
-  },
-  "swap": {
-   "win": 3.6,
-   "guard": 0.06,
-   "attack": 0.03,
-   "comeback": -4.1,
-   "show": 0.7,
-   "se": 0.5
-  },
-  "clock": {
-   "win": -0.5,
-   "guard": -0.05,
-   "attack": 0.02,
-   "comeback": 0.7,
-   "show": 0.6,
-   "se": 0.5
-  },
-  "sumo": {
-   "win": 3.8,
-   "guard": 0.29,
-   "attack": -0.1,
-   "comeback": 0.5,
-   "show": 1.7,
-   "se": 0.5
-  },
-  "armor": {
-   "win": -4,
-   "guard": -0.15,
-   "attack": -0.05,
-   "comeback": 4,
-   "show": 1.3,
-   "se": 0.6
-  },
-  "mirror": {
-   "win": -5.7,
-   "guard": -0.35,
-   "attack": 0.1,
-   "comeback": 5.6,
-   "show": 1.1,
-   "se": 0.6
-  },
-  "small": {
-   "win": -4,
-   "guard": -0.2,
-   "attack": -0.02,
-   "comeback": 4.6,
-   "show": 0.1,
-   "se": 0.6
-  },
-  "recover": {
-   "win": -4,
-   "guard": -0.05,
-   "attack": -0.01,
-   "comeback": 4.1,
-   "show": 0.6,
-   "se": 0.6
-  },
-  "phoenix": {
-   "win": -2.8,
-   "guard": 0,
-   "attack": -0.04,
-   "comeback": 5.3,
-   "show": 0.2,
-   "se": 0.6
-  },
-  "double": {
-   "win": -2,
-   "guard": -0.03,
-   "attack": -0.02,
-   "comeback": 2,
-   "show": 0,
-   "se": 0.6
-  },
-  "lucky": {
-   "win": 3.3,
-   "guard": 0.29,
-   "attack": -0.04,
-   "comeback": 1.4,
-   "show": 1,
-   "se": 0.6
-  },
-  "roller": {
-   "win": -5.9,
-   "guard": -0.22,
-   "attack": -0.03,
-   "comeback": 8.7,
-   "show": 0.7,
-   "se": 0.6
-  },
-  "drain": {
-   "win": -0.6,
+   "win": -0.1,
    "guard": 0.02,
-   "attack": -0.03,
-   "comeback": 4.5,
-   "show": 0.6,
-   "se": 0.6
-  },
-  "gift": {
-   "win": 6.8,
-   "guard": 0.19,
-   "attack": 0.1,
-   "comeback": -1.5,
-   "show": 0,
-   "se": 0.6
-  },
-  "house": {
-   "win": 3.7,
-   "guard": 0.19,
-   "attack": -0.12,
-   "comeback": -4.8,
-   "show": 0.8,
-   "se": 0.5
-  },
-  "tree": {
-   "win": -3,
-   "guard": 0.09,
-   "attack": -0.22,
-   "comeback": 2.8,
+   "attack": -0.06,
+   "comeback": -2.9,
    "show": 0.5,
-   "se": 0.5
-  },
-  "move": {
-   "win": -0.2,
-   "guard": -0.14,
-   "attack": 0.04,
-   "comeback": -1,
-   "show": 2,
    "se": 0.7
   },
-  "ice": {
-   "win": 1.1,
-   "guard": 0.14,
-   "attack": -0.16,
-   "comeback": -7,
-   "show": 3.1,
+  "freeze": {
+   "win": -0.7,
+   "guard": 0.05,
+   "attack": -0.02,
+   "comeback": 3,
+   "show": 0.5,
+   "se": 0.7
+  },
+  "swap": {
+   "win": 4.2,
+   "guard": 0.04,
+   "attack": 0.07,
+   "comeback": -7.2,
+   "show": 0.7,
    "se": 0.6
   },
+  "clock": {
+   "win": -0.9,
+   "guard": -0.12,
+   "attack": 0.05,
+   "comeback": 3.1,
+   "show": 0.5,
+   "se": 0.7
+  },
+  "sumo": {
+   "win": 3.9,
+   "guard": 0.25,
+   "attack": -0.07,
+   "comeback": -1.1,
+   "show": 1.6,
+   "se": 0.6
+  },
+  "armor": {
+   "win": -2,
+   "guard": -0.02,
+   "attack": -0.01,
+   "comeback": 0.4,
+   "show": 1.6,
+   "se": 0.8
+  },
+  "mirror": {
+   "win": -5.1,
+   "guard": -0.3,
+   "attack": 0.13,
+   "comeback": 5.2,
+   "show": 1.1,
+   "se": 0.8
+  },
+  "small": {
+   "win": -2.1,
+   "guard": -0.19,
+   "attack": 0.07,
+   "comeback": 4.6,
+   "show": 0.1,
+   "se": 0.8
+  },
+  "recover": {
+   "win": -3.2,
+   "guard": -0.05,
+   "attack": -0.03,
+   "comeback": 1.6,
+   "show": 0.5,
+   "se": 0.8
+  },
+  "phoenix": {
+   "win": 0.6,
+   "guard": 0.04,
+   "attack": 0.01,
+   "comeback": 6.7,
+   "show": 0.2,
+   "se": 0.8
+  },
+  "double": {
+   "win": -2.3,
+   "guard": -0.1,
+   "attack": 0.03,
+   "comeback": 6.8,
+   "show": 0,
+   "se": 0.8
+  },
+  "lucky": {
+   "win": 3.7,
+   "guard": 0.26,
+   "attack": -0.04,
+   "comeback": 4.7,
+   "show": 0.9,
+   "se": 0.8
+  },
+  "roller": {
+   "win": -3,
+   "guard": -0.13,
+   "attack": 0.02,
+   "comeback": 7.5,
+   "show": 0.7,
+   "se": 0.8
+  },
+  "drain": {
+   "win": 0.4,
+   "guard": 0.06,
+   "attack": 0.02,
+   "comeback": 6.2,
+   "show": 0.6,
+   "se": 0.8
+  },
+  "gift": {
+   "win": 7.3,
+   "guard": 0.25,
+   "attack": 0.03,
+   "comeback": -0.2,
+   "show": 0,
+   "se": 0.8
+  },
+  "penguin": {
+   "win": -3.2,
+   "guard": -0.1,
+   "attack": -0.08,
+   "comeback": 1.1,
+   "show": 0.4,
+   "se": 0.6
+  },
+  "wall": {
+   "win": 5.6,
+   "guard": 0.6,
+   "attack": -0.18,
+   "comeback": -2.1,
+   "show": 1.5,
+   "se": 0.8
+  },
+  "cloud": {
+   "win": -3.6,
+   "guard": -0.16,
+   "attack": -0.03,
+   "comeback": 4.8,
+   "show": 0.4,
+   "se": 0.8
+  },
+  "sled": {
+   "win": 5,
+   "guard": 0.15,
+   "attack": 0.01,
+   "comeback": -5.3,
+   "show": 0.7,
+   "se": 0.7
+  },
+  "stay": {
+   "win": 1.8,
+   "guard": 0.14,
+   "attack": -0.01,
+   "comeback": -0.4,
+   "show": 0.9,
+   "se": 0.8
+  },
+  "copy": {
+   "win": -2.4,
+   "guard": -0.09,
+   "attack": -0.05,
+   "comeback": 0.8,
+   "show": 0,
+   "se": 0.8
+  },
+  "magnet": {
+   "win": -1.8,
+   "guard": -0.09,
+   "attack": 0.04,
+   "comeback": 1.5,
+   "show": 0.8,
+   "se": 0.7
+  },
+  "bound": {
+   "win": -0.9,
+   "guard": -0.08,
+   "attack": 0.07,
+   "comeback": 3.6,
+   "show": 3.9,
+   "se": 0.8
+  },
+  "bomb": {
+   "win": -6,
+   "guard": -0.24,
+   "attack": 0.01,
+   "comeback": 3.7,
+   "show": 0.8,
+   "se": 0.7
+  },
+  "build": {
+   "win": -3.9,
+   "guard": -0.07,
+   "attack": -0.14,
+   "comeback": 3.3,
+   "show": 0.2,
+   "se": 0.8
+  },
+  "house": {
+   "win": 2.6,
+   "guard": 0.18,
+   "attack": -0.11,
+   "comeback": -2.8,
+   "show": 0.7,
+   "se": 0.6
+  },
+  "tree": {
+   "win": -2.5,
+   "guard": 0.02,
+   "attack": -0.15,
+   "comeback": 3.2,
+   "show": 0.4,
+   "se": 0.7
+  },
+  "move": {
+   "win": -1.5,
+   "guard": -0.19,
+   "attack": 0.07,
+   "comeback": 3.7,
+   "show": 2,
+   "se": 0.9
+  },
+  "ice": {
+   "win": -0.6,
+   "guard": 0.08,
+   "attack": -0.12,
+   "comeback": -5.9,
+   "show": 0.7,
+   "se": 0.8
+  },
   "twin": {
-   "win": 2.2,
-   "guard": -0.45,
-   "attack": 0.49,
-   "comeback": -2.5,
-   "show": 5.1,
-   "se": 0.5
+   "win": 2.1,
+   "guard": -0.17,
+   "attack": 0.18,
+   "comeback": -3.6,
+   "show": 4.6,
+   "se": 0.4
   },
   "summer": {
-   "win": -2.4,
-   "guard": -0.53,
-   "attack": 0.46,
-   "comeback": 0.9,
-   "show": 4.2,
-   "se": 0.5
+   "win": -2.8,
+   "guard": -0.22,
+   "attack": 0.14,
+   "comeback": 1.5,
+   "show": 3.8,
+   "se": 0.4
   },
   "glare": {
-   "win": 5.4,
-   "guard": 0.1,
-   "attack": 0.08,
-   "comeback": -2.9,
-   "show": 1.6,
+   "win": 4.8,
+   "guard": 0.22,
+   "attack": 0,
+   "comeback": -3.9,
+   "show": 1.5,
    "se": 0.5
   },
   "beam": {
-   "win": -3.2,
-   "guard": -0.29,
-   "attack": 0.13,
-   "comeback": 0.4,
-   "show": 2.2,
+   "win": -2.6,
+   "guard": -0.11,
+   "attack": -0.06,
+   "comeback": 0.6,
+   "show": 2.3,
    "se": 0.5
   }
  },
  "fusions": {
   "igloo": {
-   "bonus": 7.2,
-   "guard": 0.32,
-   "attack": 0.06,
-   "total": 6.9,
-   "se": 1.2
+   "bonus": 10,
+   "guard": 0.41,
+   "attack": 0.01,
+   "total": 9.2,
+   "se": 1.5
   },
   "ram": {
-   "bonus": 8,
-   "guard": 0.21,
-   "attack": 0.1,
-   "total": 15.5,
-   "se": 1.2
+   "bonus": 9.3,
+   "guard": 0.24,
+   "attack": 0.13,
+   "total": 15.8,
+   "se": 1.6
   },
   "trio": {
-   "bonus": 8.3,
-   "guard": 0.23,
-   "attack": -0.05,
-   "total": 8.1,
-   "se": 1.2
+   "bonus": 12.5,
+   "guard": 0.08,
+   "attack": 0.25,
+   "total": 11.8,
+   "se": 1
   },
   "billiard": {
-   "bonus": 9.4,
-   "guard": 0.16,
-   "attack": 0.16,
-   "total": 14.3,
-   "se": 1.3
+   "bonus": 7.8,
+   "guard": 0.17,
+   "attack": 0.12,
+   "total": 11.1,
+   "se": 1.7
   },
   "lockon": {
-   "bonus": 13.7,
-   "guard": 0.52,
-   "attack": 0.1,
-   "total": 15.9,
+   "bonus": 16.8,
+   "guard": 0.35,
+   "attack": 0.18,
+   "total": 19,
    "se": 1.2
   },
   "hatter": {
-   "bonus": 8.7,
+   "bonus": 7.2,
    "guard": 0.39,
-   "attack": 0.07,
-   "total": 8.1,
-   "se": 1.1
+   "attack": 0.06,
+   "total": 9.9,
+   "se": 1.3
   },
   "rewind": {
-   "bonus": 4.9,
-   "guard": 0.14,
-   "attack": -0.02,
-   "total": 8,
-   "se": 1.2
+   "bonus": 6.2,
+   "guard": 0.17,
+   "attack": 0.05,
+   "total": 9.5,
+   "se": 1.5
   },
   "forest": {
-   "bonus": 5.1,
-   "guard": 0.25,
-   "attack": 0.04,
-   "total": 5.8,
-   "se": 1.3
+   "bonus": 7.8,
+   "guard": 0.28,
+   "attack": 0.08,
+   "total": 7.9,
+   "se": 1.6
+  },
+  "parade": {
+   "bonus": 7.9,
+   "guard": 0.18,
+   "attack": 0.08,
+   "total": 9.7,
+   "se": 1.5
+  },
+  "chain": {
+   "bonus": 7.9,
+   "guard": 0.38,
+   "attack": -0.03,
+   "total": 0.1,
+   "se": 1.6
   }
  }
 }

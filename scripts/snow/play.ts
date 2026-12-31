@@ -75,9 +75,14 @@ export function play(
       }
       applyStep(live, s);
       T.ev[s.t] = (T.ev[s.t] ?? 0) + 1;
-      if (s.t === 'slide') show(field(live, 'ice')!.owner, 'ice');
-      else if (s.t === 'push') show(s.by, 'sumo');
+      if (s.t === 'slide') show(s.id, s.sled ? 'sled' : 'ice');
+      else if (s.t === 'bounce') { if (s.by != null) show(s.by, 'bound'); }
+      else if (s.t === 'push') { if (s.how === 'sumo' || s.how === 'billiard') show(s.by, 'sumo'); else if (s.how === 'bound') show(s.by, 'bound'); }
       else if (s.t === 'firm') show(s.id, 'armor');
+      else if (s.t === 'pull') show(s.by, 'magnet');
+      else if (s.t === 'blast') show(s.by, 'bomb');
+      else if (s.t === 'wall') show(s.id, 'wall');
+      else if (s.t === 'stay') show(s.id, 'stay');
       else if (s.t === 'walk') show(s.owner, 'house');
       else if (s.t === 'beam') show(s.owner, 'beam');
       else if (s.t === 'swap') show(s.id, 'swap');

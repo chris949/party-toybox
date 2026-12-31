@@ -42,10 +42,13 @@ export interface Man {
   cold: number;
   /** ミラーコート・フェニックスの残り回数、ハイローラーの残りラウンド */ mirror: number; phoenix: number; roller: number;
   /** リカバリーフロスト：このラウンドは溶けない */ frost: boolean;
-  rest: { house: number; swap: number }
+  /** 残りの回数とラウンド：スノーウォール・ハウスステイ・ペンギンバディ・クラウドカバー */ wall: number; stay: number; penguin: number; cloud: number;
+  /** このラウンドだけのもの：ペンギンが立っているマスと、守ってくれている物（壁・家の中） */ pals: number[]; guard: 'wall' | 'stay' | null;
+  rest: { house: number; swap: number; sled: number }
 }
 /** 建物。down > 0 は焼けて休み中（あと何ラウンドで建て直るか） */
-export interface Block { id: number; type: string; cell: number; down: number }
+/** owner は、ビルドアップで建てた人 */
+export interface Block { id: number; type: string; cell: number; down: number; owner?: number }
 export interface Field { kind: FieldKind; owner: number; left: number; big: boolean }
 export interface State {
   round: number; rounds: number; dir: number; /** 弟の太陽の向き（ツインサンで1つ、トリニティサンで2つ） */ bro: number[]; men: Man[]; town: Block[]; fields: Field[]
@@ -53,7 +56,9 @@ export interface State {
 /** 伏せて出すもの。cell は雪だるまが立つマス、aim は太陽になった人が止まる向き。unison = このラウンドに発動するユニゾン */
 export interface Plan { cell: number; aim: number; hours: number; unison: Fusion[] }
 /** ライフが増えたわけ。steal は、押し出した相手や1位からうばった分 */
-export type Gain = 'cold' | 'igloo' | 'tree' | 'lucky' | 'roller' | 'drain' | 'steal';
+/** 押し出したわけ：スノータックル・スノービリヤード・スノーボム・チェーンリアクション・バウンドボディ・跳んできた建物 */
+export type Shove = 'sumo' | 'billiard' | 'bomb' | 'chain' | 'bound' | 'ram';
+export type Gain = 'build' | 'cold' | 'igloo' | 'tree' | 'lucky' | 'roller' | 'drain' | 'steal';
 export interface Outcome {
   id: number;
   /** 影に入っていたか */ safe: boolean;
@@ -74,8 +79,10 @@ export interface Outcome {
 export type Step =
   | { t: 'unison'; id: number; fusion: Fusion; trees: number[] } | { t: 'bro'; from: number[]; move: number[]; to: number[]; stack: number }
   | { t: 'ghost'; at: { id: number; dir: number }[] } | { t: 'back'; id: number; cell: number; size: Size }
-  | { t: 'slide'; id: number; to: number } | { t: 'bounce'; id: number; to: number } | { t: 'push'; by: number; id: number; to: number; far: boolean }
-  | /** 押されたけれど、動かなかった（アイスアーマー） */ { t: 'firm'; by: number; id: number }
+  | { t: 'slide'; id: number; to: number; sled?: boolean } | { t: 'bounce'; id: number; to: number; /** はね返した人（バウンドボディ） */ by?: number } | { t: 'push'; by: number; id: number; to: number; far: boolean; how: Shove }
+  | /** 押されたけれど、動かなかった（アイスアーマー） */ { t: 'firm'; by: number; id: number; how: Shove | 'magnet' }
+  | { t: 'blast'; by: number; cell: number; /** チェーンリアクション（なければ、スノーボム） */ chain?: boolean } | { t: 'pull'; by: number; id: number; to: number } | { t: 'pals'; id: number; cells: number[] }
+  | /** saves は、いっしょに守った人（本人を含む） */ { t: 'wall'; id: number; saves: number[] } | { t: 'stay'; id: number; block: number }
   | { t: 'walk'; block: number; to: number; owner: number; ram: boolean }
   | { t: 'sun'; from: number; total: number } | { t: 'nudge'; id: number; by: number } | { t: 'beam'; block: number; owner: number }
   | { t: 'move'; owner: number; to: { block: number; cell: number }[] }
@@ -97,7 +104,7 @@ export function newGame(names: string[], shade: Shade, rnd: Random): State {
   const spots = shuffle(shade.cells.map((_, i) => i).filter(i => !town.some(b => b.cell === i)), rnd);
   return {
     round: 1, rounds: ROUNDS, dir: Math.floor(rnd() * DIRS), bro: [], town, fields: [],
-    men: names.map((name, id) => ({ id, name, size: START_SIZE, cell: spots[id], sun: null, safe: 0, got: [], fused: [], hat: false, swap: 0, cold: 0, mirror: 0, phoenix: 0, roller: 0, frost: false, rest: { house: 0, swap: 0 } }))
+    men: names.map((name, id) => ({ id, name, size: START_SIZE, cell: spots[id], sun: null, safe: 0, got: [], fused: [], hat: false, swap: 0, cold: 0, mirror: 0, phoenix: 0, roller: 0, frost: false, wall: 0, stay: 0, penguin: 0, cloud: 0, pals: [], guard: null, rest: { house: 0, swap: 0, sled: 0 } }))
   };
 }
 
@@ -116,6 +123,7 @@ export function places(st: State): { man: Man; rank: number }[] {
 }
 /** 使いきった・終わったスキル（一覧で、うすく出す） */
 export const spent = (m: Man): Ability[] => m.got.filter(a => a === 'gift' || (a === 'hat' && !m.hat && !has(m, 'hatter')) || (a === 'swap' && !m.swap && !has(m, 'rewind'))
+  || (a === 'copy' || (a === 'penguin' && !m.penguin) || (a === 'cloud' && !m.cloud) || (a === 'wall' && !m.wall) || (a === 'stay' && !m.stay))
   || (a === 'mirror' && !m.mirror) || (a === 'phoenix' && !m.phoenix) || (a === 'roller' && !m.roller));
 /** 太陽がにらんでいる人（ターゲットロックの持ち主を除いた1位） */
 export function glared(st: State): number | null {
@@ -147,8 +155,9 @@ export function guess(men: readonly Man[]) {
 }
 /** 影の判定に使う体の大きさ。ふつうはライフと同じ */
 export const bodyOf = (m: Man): Size => (m.size && has(m, 'small') ? 1 : m.size);
-export function needOf(st: State, m: Man, target = glared(st)) {
-  const base = has(m, 'parasol') ? TUNE.parasolNeed : NEED; return target === m.id ? Math.min(6, base + TUNE.glareExtra) : base;
+/** 助かるのに要る、影の点の数。under は、雲の下にいるか（自分の雲なら、いつも） */
+export function needOf(st: State, m: Man, target = glared(st), under = m.cloud > 0) {
+  const need = has(m, 'parasol') ? TUNE.parasolNeed : NEED, base = under ? Math.max(1, need - TUNE.cloudEase) : need; return target === m.id ? Math.min(6, base + TUNE.glareExtra) : base;
 }
 
 // ───────────── 影 ─────────────
@@ -174,7 +183,13 @@ export function judge(s: Shade, st: State, m: Man, target: number | null, skip =
   safe: boolean; shield: number | null; power: number; burnt: number[]
 }
 {
-  const need = needOf(st, m, target); let shield: number | null = null, power = 0; const burnt: number[] = [];
+  if (m.guard) return { safe: true, shield: null, power: 0, burnt: [] };
+  const own = exposed(s, st, m, target, skip);
+  // ペンギンが影に入っていれば、本人も助かる
+  return !own.safe && m.pals.some(cell => exposed(s, st, { ...m, cell, size: 1 }, target, skip).safe) ? { safe: true, shield: null, power: 0, burnt: [] } : own;
+}
+function exposed(s: Shade, st: State, m: Man, target: number | null, skip: number): ReturnType<typeof judge> {
+  const need = needOf(st, m, target, st.men.some(o => o.cloud > 0 && o.size > 0 && (o.id === m.id || far(s, o.cell, m.cell) < TUNE.cloudReach))); let shield: number | null = null, power = 0; const burnt: number[] = [];
   for (const [dir, n] of aimed(s, st, m)) {
     const wall = wallMask(s, st.town, m.cell, dir, bodyOf(m), skip); let all = wall, best = 0, who: number | null = null;
     for (const o of st.men) { const q = manMask(s, o, m, dir), g = bits(q & ~wall); if (g > best) { best = g; who = o.id; } all |= q; }
@@ -194,6 +209,8 @@ function land(st: State, s: Shade, from: number) {
   return best;
 }
 const smallTree = (b: Block) => b.type.startsWith('tree');
+/** 太陽が激しくなるもの */
+const HOT: readonly Ability[] = ['summer', 'twin', 'beam'];
 /** 人数と同じ枚数の札を並べる。誰かの手持ちとユニゾンする札は、出やすくする */
 export function offer(st: State, rnd: Random): Ability[] {
   const ok = ABILITY_IDS.filter(a => (a !== 'tree' || st.town.some(smallTree)) && !(ONCE.includes(a) && st.men.filter(m => has(m, a)).length >= 2)),
@@ -204,6 +221,7 @@ export function offer(st: State, rnd: Random): Ability[] {
   for (const m of shuffle(st.men, rnd)) {
     if (out.length >= Math.ceil(n * TUNE.pairShare) || rnd() > TUNE.pairRate) continue; add(pickOne(ok.filter(a => fusionWith(m.got, m.fused, a)), rnd));
   }
+  if (rnd() < TUNE.hotRate && !out.some(a => HOT.includes(a))) add(pickOne(HOT, rnd));
   for (const a of shuffle(ok, rnd)) add(a);
   for (const a of shuffle(ok, rnd)) if (out.length < n && !out.includes(a)) out.push(a);
   return shuffle(out, rnd);
@@ -215,20 +233,21 @@ const setField = (st: State, kind: FieldKind, owner: number, rounds: number, big
   if (kind === 'twin') { const old = st.bro; st.bro = (big ? [8, 16] : [8]).map((g, i) => old[i] ?? wrap(st.dir + g)); }
 };
 const giant = (list: Block[]) => list.map(b => { b.type = 'big'; b.down = 0; return b.id; });
-/** inside は、ミステリーギフトの中身 */
-export interface Taken { id: number; ability: Ability; as: Ability; inside: Ability[]; trees: number[]; before: Size; after: Size }
+/** inside は、ミステリーギフトの中身か、コピーキャットがまねたもの（from は、まねた相手）。trees は伸びた木、built は建った塔 */
+export interface Taken { id: number; ability: Ability; as: Ability; inside: Ability[]; from: number | null; trees: number[]; built: number[]; before: Size; after: Size }
 export function take(prev: State, id: number, ability: Ability, shade: Shade, rnd: Random): { state: State; taken: Taken } {
-  const st: State = structuredClone(prev), m = st.men[id], before = m.size, trees: number[] = [], inside: Ability[] = [],
-    as: Ability = ONCE.includes(ability) && has(m, ability) ? 'heal' : ability;
-  trees.push(...grant(st, id, as, shade));
-  if (as === 'gift')
-    for (const a of shuffle(ABILITY_IDS.filter(a => a !== 'gift' && !(ONCE.includes(a) && has(m, a)) && (a !== 'tree' || st.town.some(smallTree))), rnd).slice(0, TUNE.giftCount)) {
-      inside.push(a); trees.push(...grant(st, id, a, shade));
-    }
-  return { state: st, taken: { id, ability, as, inside, trees, before, after: m.size } };
+  const st: State = structuredClone(prev), m = st.men[id], before = m.size, towns = st.town.length, trees: number[] = [], inside: Ability[] = [],
+    as: Ability = ONCE.includes(ability) && has(m, ability) ? 'heal' : ability, lead = as === 'copy' ? ranking(st).find(o => o.id !== id)! : null;
+  /** もらって意味のあるもの（箱の中の箱と、2つ目のいらないものは除く） */
+  const useful = (a: Ability) => a !== 'gift' && a !== 'copy' && !(ONCE.includes(a) && has(m, a)) && (a !== 'tree' || st.town.some(smallTree));
+  trees.push(...grant(st, id, as, shade, rnd));
+  if (as === 'gift') inside.push(...shuffle(ABILITY_IDS.filter(useful), rnd).slice(0, TUNE.giftCount));
+  if (lead) inside.push(pickOne([...new Set(lead.got)].filter(useful), rnd) ?? 'heal');
+  for (const a of inside) trees.push(...grant(st, id, a, shade, rnd));
+  return { state: st, taken: { id, ability, as, inside, from: lead?.id ?? null, trees, built: st.town.slice(towns).map(b => b.id), before, after: m.size } };
 }
 /** スキルを1つ身につける（st を書き換える）。伸びた木の番号を返す */
-function grant(st: State, id: number, as: Ability, shade: Shade): number[] {
+function grant(st: State, id: number, as: Ability, shade: Shade, rnd: Random): number[] {
   const m = st.men[id]; let trees: number[] = [];
   m.got.push(as);
   if (as === 'heal') { m.size = Math.min(MAX_SIZE, m.size + 1) as Size; if (m.cell < 0) m.cell = land(st, shade, -1); }
@@ -238,6 +257,15 @@ function grant(st: State, id: number, as: Ability, shade: Shade): number[] {
   if (as === 'mirror') m.mirror += TUNE.mirrorUses;
   if (as === 'phoenix') m.phoenix++;
   if (as === 'roller') m.roller = TUNE.rollerRounds;
+  if (as === 'penguin') m.penguin = TUNE.penguinRounds;
+  if (as === 'cloud') m.cloud = TUNE.cloudRounds;
+  if (as === 'wall') m.wall += TUNE.wallUses;
+  if (as === 'stay') m.stay++;
+  if (as === 'build') {
+    const free = shade.cells.map((_, c) => c).filter(c => !st.town.some(b => b.cell === c) && !st.men.some(o => o.cell === c)),
+      cell = (m.cell < 0 ? undefined : pickOne(free.filter(c => far(shade, c, m.cell) < 1.5), rnd)) ?? land(st, shade, m.cell);
+    st.town.push({ id: st.town.length, type: 'tower', cell, down: 0, owner: id });
+  }
   const near = (c: number) => (m.cell < 0 ? Math.hypot(...(shade.cells[c] as [number, number])) : far(shade, c, m.cell));
   if (as === 'tree') trees = giant(st.town.filter(smallTree).sort((a, c) => near(a.cell) - near(c.cell)).slice(0, TUNE.treeCount));
   if ((FIELD_KINDS as readonly string[]).includes(as))
@@ -250,6 +278,7 @@ function ignite(st: State, id: number, f: Fusion): number[] {
   if (f === 'trio') { setField(st, 'twin', id, TUNE.fieldRounds, true); setField(st, 'summer', id, TUNE.fieldRounds); }
   if (f === 'lockon') { setField(st, 'beam', id, TUNE.lockonRounds, true); setField(st, 'glare', id, TUNE.lockonRounds, true); }
   if (f === 'hatter') m.hat = true;
+  if (f === 'parade') m.penguin = TUNE.paradeRounds;
   return f === 'forest' ? giant(st.town.filter(smallTree)) : [];
 }
 
@@ -257,7 +286,7 @@ function ignite(st: State, id: number, f: Fusion): number[] {
 export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): { state: State; steps: Step[] } {
   const st: State = structuredClone(prev), men = st.men, snow = alive(st), steps: Step[] = [],
     built = (c: number) => st.town.some(b => b.cell === c), open = (c: number) => c >= 0 && !built(c),
-    free = (c: number) => open(c) && !men.some(m => m.cell === c);
+    free = (c: number) => open(c) && !men.some(m => m.cell === c || m.pals.includes(c));
   const go = (c: number, dx: number, dy: number) => cellAt(shade, shade.cells[c][0] + dx, shade.cells[c][1] + dy),
     dirTo = (a: number, b: number): [number, number] => [
       Math.sign(shade.cells[b][0] - shade.cells[a][0]), Math.sign(shade.cells[b][1] - shade.cells[a][1])
@@ -279,30 +308,61 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
       }
       if (to !== m.cell) { m.cell = to; steps.push({ t: 'slide', id: m.id, to }); }
     }
-  // 2. 同じマスに来たら、スノータックルの人 → 小さい人の順に残り、ほかは近くの空いたマスへはじき出される
+  // 2. 同じマスに来たら、バウンドボディの人 → スノータックルの人 → 小さい人の順に残り、ほかは近くの空いたマスへはじき出される
+  const pushed = new Map<number, number>(); // 押し出された人 → 押し出した人
   for (const cell of new Set(snow.map(m => m.cell))) {
-    const here = shuffle(snow.filter(m => m.cell === cell), rnd).sort((a, b) => Number(has(b, 'sumo')) - Number(has(a, 'sumo')) || bodyOf(a) - bodyOf(b));
+    const here = shuffle(snow.filter(m => m.cell === cell), rnd).sort((a, b) => Number(has(b, 'bound')) - Number(has(a, 'bound')) || Number(has(b, 'sumo')) - Number(has(a, 'sumo')) || bodyOf(a) - bodyOf(b)),
+      by = has(here[0], 'bound') ? here[0].id : undefined;
     for (const m of here.slice(1)) {
       const cs = shade.cells.map((_, i) => i).filter(free), near = Math.min(...cs.map(i => far(shade, cell, i))),
         to = pickOne(cs.filter(i => far(shade, cell, i) < near + 0.01), rnd);
       m.cell = to;
-      steps.push({ t: 'bounce', id: m.id, to });
+      steps.push({ t: 'bounce', id: m.id, to, ...(by == null ? {} : { by }) });
     }
   }
-  const pushed = new Map<number, number>(); // 押し出された人 → 押し出した人
-  const shove = (by: Man, m: Man, from: number, long: boolean) => {
-    const [dx, dy] = dirTo(from, m.cell);
-    if (!dx && !dy) return;
-    if (has(m, 'armor')) { steps.push({ t: 'firm', by: by.id, id: m.id }); return; }
+  /** from から見て外向きに、len マスまで押す。バウンドボディの人を体で押すと、押したほうがはね返る */
+  const shove = (by: Man, m: Man, from: number, len: number, how: Shove) => {
+    if (has(m, 'bound') && from === by.cell && !has(by, 'bound')) { shove(m, by, m.cell, 1, 'bound'); return; }
+    let [dx, dy] = dirTo(from, m.cell);
+    if (!dx && !dy) [dx, dy] = pickOne([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][], rnd);
+    if (has(m, 'armor')) { steps.push({ t: 'firm', by: by.id, id: m.id, how }); return; }
     let c = m.cell;
-    for (let i = 0; i < (long ? 7 : 1); i++) { const n = go(c, dx, dy); if (!free(n)) break; c = n; } if (c !== m.cell) {
-      m.cell = c; pushed.set(m.id, by.id); steps.push({ t: 'push', by: by.id, id: m.id, to: c, far: long });
+    for (let i = 0; i < len; i++) { const n = go(c, dx, dy); if (!free(n)) break; c = n; } if (c !== m.cell) {
+      m.cell = c; pushed.set(m.id, by.id); steps.push({ t: 'push', by: by.id, id: m.id, to: c, far: len > 1, how });
     }
   };
-  // 3. スノータックル：まわりの人を押し出す
+  // 3. スノーボム：前のラウンドに立っていたマスの爆弾が、まわりに来た人をはじき飛ばす
+  for (const s of shuffle(snow.filter(m => has(m, 'bomb') && was[m.id] >= 0), rnd)) {
+    const near = snow.filter(m => m !== s && far(shade, was[s.id], m.cell) < TUNE.bombReach); if (!near.length) continue;
+    steps.push({ t: 'blast', by: s.id, cell: was[s.id] });
+    for (const m of near) shove(s, m, was[s.id], TUNE.bombFar, 'bomb');
+  }
+  // 3.2 マグネットプル：2マス先の人を、となりへ引き寄せる
+  for (const s of shuffle(snow.filter(m => has(m, 'magnet')), rnd)) {
+    for (const m of shuffle(snow, rnd)) {
+      const d = far(shade, s.cell, m.cell); if (m === s || d < 1.5 || d > (has(s, 'chain') ? 2.9 : TUNE.magnetReach)) continue;
+      if (has(m, 'bound') && !has(s, 'bound')) { shove(m, s, m.cell, 1, 'bound'); continue; }
+      if (has(m, 'armor')) { steps.push({ t: 'firm', by: s.id, id: m.id, how: 'magnet' }); continue; }
+      const to = go(m.cell, ...dirTo(m.cell, s.cell)); if (!free(to)) continue;
+      m.cell = to; pushed.set(m.id, s.id); steps.push({ t: 'pull', by: s.id, id: m.id, to });
+    }
+    // チェーンリアクション：集めた人を、まとめてはじき飛ばす
+    if (has(s, 'chain')) {
+      const near = snow.filter(m => m !== s && far(shade, s.cell, m.cell) < 1.5); if (!near.length) continue;
+      steps.push({ t: 'blast', by: s.id, cell: s.cell, chain: true });
+      for (const m of near) shove(s, m, s.cell, 7, 'chain');
+    }
+  }
+  // 3.4 スノータックル：まわりの人を押し出す（自分で引き寄せた人は、押し返さない）
   for (const s of shuffle(snow.filter(m => has(m, 'sumo')), rnd))
     for (const m of snow)
-      if (m !== s && far(shade, s.cell, m.cell) < (has(s, 'billiard') ? TUNE.billiardReach : TUNE.sumoReach)) shove(s, m, s.cell, has(s, 'billiard'));
+      if (m !== s && pushed.get(m.id) !== s.id && far(shade, s.cell, m.cell) < (has(s, 'billiard') ? TUNE.billiardReach : TUNE.sumoReach)) shove(s, m, s.cell, has(s, 'billiard') ? 7 : 1, has(s, 'billiard') ? 'billiard' : 'sumo');
+  // 3.6 ペンギンバディ：となりの空いたマスに、ペンギンが立つ。パレードなら、広場のあちこちに散らばる
+  //     （となりに並ぶだけだと、本人が日なたのときはペンギンも日なたになりやすく、何羽いても効かない）
+  for (const m of shuffle(snow.filter(q => q.penguin > 0), rnd)) {
+    m.pals = shuffle(shade.cells.map((_, i) => i).filter(c => free(c) && (has(m, 'parade') || far(shade, c, m.cell) < 1.5)), rnd).slice(0, has(m, 'parade') ? TUNE.paradeCount : 1);
+    if (m.pals.length) steps.push({ t: 'pals', id: m.id, cells: [...m.pals] });
+  }
   // 4. 合計ぶん、太陽が進む
   const total = hours.reduce((n, h, i) => n + h * paceOf(men[i]), 0); steps.push({ t: 'sun', from: st.dir, total }); st.dir = wrap(st.dir + total);
   // 4.2 弟の太陽は、長男と関係なく気まぐれに走り回る。近くに止まったら重なって、協力する
@@ -330,7 +390,7 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
   const move = field(st, 'move');
   if (move) {
     const me = men[move.owner], tower = st.town.find(b => b.type === 'tower')!,
-      spots = shuffle(shade.cells.map((_, i) => i).filter(i => !men.some(m => m.cell === i)), rnd), old = st.town.map(b => b.cell);
+      spots = shuffle(shade.cells.map((_, i) => i).filter(i => !men.some(m => m.cell === i || m.pals.includes(i))), rnd), old = st.town.map(b => b.cell);
     st.town.forEach(b => { b.cell = -1; });
     const guard = (c: number) => !me.size ? 0 : suns(st).filter(u => u.spare !== me.id).reduce(
       (n, u) => n + bits(maskOf(shade, 'tower', c, me.cell, u.dir, bodyOf(me))), 0
@@ -360,17 +420,21 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
     o.rest.house = TUNE.houseRest + 1;
     const ram = has(o, 'ram');
     steps.push({ t: 'walk', block: plan.b.id, to: plan.c, owner: o.id, ram });
-    if (ram) for (const m of snow) if (m !== o && far(shade, plan.c, m.cell) < 1.5) shove(o, m, plan.c, has(o, 'billiard'));
+    if (ram) for (const m of snow) if (m !== o && far(shade, plan.c, m.cell) < 1.5) shove(o, m, plan.c, has(o, 'billiard') ? 7 : 1, 'ram');
   }
   // 6.5 アイスリンクの持ち主は、となりの影へすべり込める
+  const nook = (m: Man) => {
+    const from = m.cell;
+    return shuffle(shade.cells.map((_, i) => i).filter(i => free(i) && far(shade, i, from) < 1.5), rnd).find(c => { m.cell = c; const ok = look(m).safe; m.cell = from; return ok; });
+  };
   if (ice && men[ice.owner].size) {
-    const m = men[ice.owner], from = m.cell;
-    if (!look(m).safe) {
-      const to = shuffle(
-        shade.cells.map((_, i) => i).filter(i => free(i) && far(shade, i, from) < 1.5), rnd
-      ).find(c => { m.cell = c; const ok = look(m).safe; m.cell = from; return ok; });
-      if (to != null) { m.cell = to; steps.push({ t: 'slide', id: m.id, to }); }
-    }
+    const m = men[ice.owner], to = look(m).safe ? undefined : nook(m);
+    if (to != null) { m.cell = to; steps.push({ t: 'slide', id: m.id, to }); }
+  }
+  // 6.7 スノースレッド：同じように、となりの影へすべり込む
+  for (const m of shuffle(snow.filter(q => has(q, 'sled') && !q.rest.sled), rnd)) {
+    const to = look(m).safe ? undefined : nook(m);
+    if (to != null) { m.cell = to; m.rest.sled = TUNE.sledRest + 1; steps.push({ t: 'slide', id: m.id, to, sled: true }); }
   }
   // 7. シャドウスワップ：日なたの人が、近くの影の人と場所を入れ替わる
   const used = new Set<number>();
@@ -378,9 +442,27 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
     if (look(m).safe || (has(m, 'rewind') && m.rest.swap > 0)) continue;
     for (const o of snow.filter(q => q !== m && !used.has(q.id) && far(shade, q.cell, m.cell) <= TUNE.swapReach && look(q).safe).sort((a, b) => far(shade, a.cell, m.cell) - far(shade, b.cell, m.cell))) { const a = m.cell, b = o.cell; m.cell = b; o.cell = a; if (look(m).safe) { used.add(m.id).add(o.id); if (has(m, 'rewind')) m.rest.swap = TUNE.rewindRest + 1; else m.swap--; steps.push({ t: 'swap', id: m.id, with: o.id }); break; } m.cell = a; o.cell = b; }
   }
+  // 7.3 スノーウォール：雪の壁が、本人ととなりの人を守る
+  for (const m of shuffle(snow.filter(q => q.wall > 0), rnd)) {
+    if (look(m).safe) continue;
+    const near = snow.filter(o => far(shade, o.cell, m.cell) < TUNE.wallReach); if (near.length < 2) continue;
+    const saves = near.filter(o => !look(o).safe);
+    m.wall--;
+    for (const o of saves) o.guard = 'wall';
+    steps.push({ t: 'wall', id: m.id, saves: saves.map(o => o.id) });
+  }
+  // 7.6 ハウスステイ：いちばん近い家か塔の中に隠れる（木には入れない）
+  for (const m of shuffle(snow.filter(q => q.stay > 0), rnd)) {
+    const home = look(m).safe ? undefined : st.town.filter(b => !b.down && !smallTree(b) && b.type !== 'big').sort((a, b) => far(shade, a.cell, m.cell) - far(shade, b.cell, m.cell))[0];
+    if (home) { m.stay--; m.guard = 'stay'; steps.push({ t: 'stay', id: m.id, block: home.id }); }
+  }
   // 8. 判定。日なたの人は溶ける。同じラウンドの中では、崩れ方がかぶらない
   const deck = shuffle(FALLS, rnd), summer = field(st, 'summer'), lit = new Map<number, number[]>();
-  const without = (m: Man, a: Ability) => { const bare = { ...m, got: m.got.filter(q => q !== a) }; return judge(shade, { ...st, men: men.map(o => (o === m ? bare : o)) }, bare, target); };
+  /** そのスキルがなくても、助かったか */
+  const without = (m: Man, a: Ability) => {
+    const bare = (o: Man): Man => (a === 'cloud' ? { ...o, cloud: 0 } : o !== m ? o : a === 'penguin' ? { ...o, pals: [] } : { ...o, got: o.got.filter(q => q !== a) });
+    return judge(shade, { ...st, men: men.map(bare) }, bare(m), target).safe;
+  };
   /** 溶けて、ライフが減る。身代わりがあれば、溶けない */
   const melt = (o: Outcome, m: Man, loss: number) => {
     if (m.frost) { o.ward = 'recover'; return; }
@@ -394,7 +476,7 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
     if (!m.size) return o;
     const { safe, shield, power, burnt } = look(m);
     Object.assign(o, { safe, shield, power });
-    if (safe) o.by = (['parasol', 'small'] as const).find(a => has(m, a) && !without(m, a).safe) ?? null;
+    if (safe) o.by = m.guard ? null : (['penguin', 'cloud', 'parasol', 'small'] as const).find(a => (a === 'cloud' ? men.some(q => q.cloud) : a === 'penguin' ? m.pals.length : has(m, a)) && !without(m, a)) ?? null;
     else { lit.set(m.id, burnt); melt(o, m, power + (summer && summer.owner !== m.id ? TUNE.summerExtra : 0) + (m.roller ? TUNE.rollerExtra : 0)); }
     return o;
   });
@@ -409,7 +491,7 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
   }
   // ミラーコート：持ち主が太陽に溶かされると、まわりの助かった人に光をはね返す（はね返った光は、もうはね返らない）
   for (const o of out.filter(q => q.fall && men[q.id].mirror > 0)) {
-    const near = out.filter(q => q.before && q.safe && !q.fall && !q.ward && q.id !== o.id && far(shade, men[q.id].cell, men[o.id].cell) < TUNE.mirrorReach);
+    const near = out.filter(q => q.before && q.safe && !q.fall && !q.ward && men[q.id].guard !== 'stay' && q.id !== o.id && far(shade, men[q.id].cell, men[o.id].cell) < TUNE.mirrorReach);
     if (!near.length) continue;
     men[o.id].mirror--;
     for (const q of near) { q.mirror = o.id; melt(q, men[q.id], 1); }
@@ -426,6 +508,8 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
       if (cold) m.cold = 0;
       if (has(m, 'igloo') || mega || cold) gain(o, has(m, 'igloo') ? 'igloo' : mega ? 'tree' : 'cold');
       if (m.roller) gain(o, 'roller');
+      // ビルドアップ：自分の塔がなければ溶けていたなら、ライフ+1（ペンギンや家に守られたときは数えない）
+      if (!m.guard && st.town.some(b => b.owner === m.id && !b.down) && !judge(shade, { ...st, men, town: st.town.filter(b => b.owner !== m.id) }, m, target).safe) gain(o, 'build');
       if (has(m, 'drain') && melted >= TUNE.drainNeed) gain(o, 'drain');
     }
     if (has(m, 'lucky') && total % TUNE.luckyBy === 0) gain(o, 'lucky');
@@ -437,16 +521,19 @@ export function resolve(prev: State, plans: Plan[], shade: Shade, rnd: Random): 
   for (const o of out) {
     const m = men[o.id];
     m.size = o.after;
-    if (o.safe && !o.fall) m.safe++;
+    if (o.safe && !o.fall && !m.guard) m.safe++;
     m.frost = !!o.fall && m.size > 0 && has(m, 'recover');
     if (m.roller) m.roller--;
+    if (m.penguin) m.penguin--;
+    if (m.cloud) m.cloud--;
+    m.pals = []; m.guard = null;
     if (!m.size) { m.cell = -1; m.cold = 0; }
     m.sun = null;
   }
   steps.push({ t: 'judge', out });
   for (const g of ghosts) if (g.size) { g.cell = land(st, shade, spot.get(g.id)!); steps.push({ t: 'back', id: g.id, cell: g.cell, size: g.size }); }
   // 9. 後片付け：効き目の切れたスキル、建て直し
-  for (const m of men) { m.rest.house = Math.max(0, m.rest.house - 1); m.rest.swap = Math.max(0, m.rest.swap - 1); }
+  for (const m of men) { m.rest.house = Math.max(0, m.rest.house - 1); m.rest.swap = Math.max(0, m.rest.swap - 1); m.rest.sled = Math.max(0, m.rest.sled - 1); }
   for (const b of st.town) if (b.down && --b.down === 0) steps.push({ t: 'rebuild', block: b.id });
   for (const f of st.fields) if (--f.left <= 0) steps.push({ t: 'over', kind: f.kind });
   st.fields = st.fields.filter(f => f.left > 0);
@@ -468,9 +555,12 @@ export function applyStep(st: State, s: Step) {
   else if (s.t === 'over') { if (s.kind === 'twin') st.bro = []; }
   else if (s.t === 'ghost') for (const g of s.at) st.men[g.id].sun = g.dir;
   else if (s.t === 'back') { st.men[s.id].size = s.size; st.men[s.id].cell = s.cell; } else if (s.t === 'judge') for (const o of s.out) {
-    const m = st.men[o.id]; m.size = o.back ? 0 : o.after; m.sun = null; if (!m.size) m.cell = -1;
+    const m = st.men[o.id]; m.size = o.back ? 0 : o.after; m.sun = null; m.pals = []; m.guard = null; if (!m.size) m.cell = -1;
   }
-  else if (s.t === 'slide' || s.t === 'bounce' || s.t === 'push') st.men[s.id].cell = s.to;
+  else if (s.t === 'slide' || s.t === 'bounce' || s.t === 'push' || s.t === 'pull') st.men[s.id].cell = s.to;
+  else if (s.t === 'pals') st.men[s.id].pals = [...s.cells];
+  else if (s.t === 'wall') for (const id of s.saves) st.men[id].guard = 'wall';
+  else if (s.t === 'stay') st.men[s.id].guard = 'stay';
   else if (s.t === 'walk') st.town[s.block].cell = s.to;
   else if (s.t === 'sun') st.dir = wrap(s.from + s.total);
   else if (s.t === 'nudge') st.dir = wrap(st.dir + s.by);

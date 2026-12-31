@@ -1,9 +1,10 @@
 // 画面どうしが一緒に使うもの：広場・時計・いまの状態・セリフ・カメラ
 import * as THREE from 'three';
-import { bodyOf, type Size, type State } from '../../src/modes/snow/engine';
+import { bodyOf, has, type Size, type State } from '../../src/modes/snow/engine';
 import { SHADE } from '../../src/modes/snow/shade';
 import type { Ability, Fusion } from '../../src/modes/snow/skills';
 import type { SnowView } from '../../src/modes/snow/view';
+import { Props } from './three/props';
 import type { Snowman } from './three/snowman';
 import { toWorld, World } from './three/world';
 
@@ -12,7 +13,11 @@ export let ME = 0;
 export const setMe = (seat: number) => { ME = Math.max(0, seat); };
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export const shade = SHADE;
-export const world = new World($<HTMLCanvasElement>('c'), shade), clock = world.clock;
+export const world = new World($<HTMLCanvasElement>('c'), shade), clock = world.clock, props = new Props(world, clock);
+/** 建物の中に隠れている人と、その建物の場所（ハウスステイ）。名札は、建物の上に出す */
+export const inside = new Map<number, { home: THREE.Vector3; back: THREE.Vector3 }>();
+/** 爆弾を、持ち主がいま立っているマスに置き直す */
+export const plant = (st: State) => { props.plant(new Map(st.men.filter(m => m.size && has(m, 'bomb')).map(m => [m.id, at(m.cell)]))); };
 
 /** いまの場面。st は、画面に出ている盤面（演出の間は、起きる前のもの）。armed は、自分が発動を予約したユニゾン（決定まで、ほかの人には送らない） */
 export const G = {
