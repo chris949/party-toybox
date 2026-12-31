@@ -6,9 +6,9 @@ export const ABILITIES = {
   freeze: { icon: '🧊', name: 'ディープフリーズ', text: '影で2回助かるたびに、ライフ+1', kind: 'self' },
   swap: { icon: '🔄', name: 'シャドウスワップ', text: '日なたで止まったら、近くの影の人と場所を入れ替わる（1回）', kind: 'self' },
   clock: { icon: '⏰', name: 'タイムハック', text: '進める時間を0〜5から選べる。止まる瞬間、あなたに都合のいい方へ1時間ずれる', kind: 'self' },
-  sumo: { icon: '💥', name: 'スノータックル', text: '着地すると、となりの人を1マス押し出す。その人が溶けたら、ライフを1うばう', kind: 'self' },
+  sumo: { icon: '💥', name: 'スノータックル', text: '着地すると、となりの人を1マス押し出す。その人が溶けたら、ライフを1うばう', kind: 'foe' },
   armor: { icon: '🧥', name: 'アイスアーマー', text: '1回に減るライフは1まで。重いので、押されても、すべる氷でも、動かない', kind: 'self' },
-  mirror: { icon: '🪞', name: 'ミラーコート', text: 'あなたが溶けると、まわりの助かった人にも光をはね返して溶かす（2回まで）', kind: 'self' },
+  mirror: { icon: '🪞', name: 'ミラーコート', text: 'あなたが溶けると、まわりの助かった人にも光をはね返して溶かす（2回まで）', kind: 'foe' },
   small: { icon: '🤏', name: 'コンパクトボディ', text: '体がいちばん小さくなる。低い影に隠れられ、同じマスの取り合いにも強い', kind: 'self' },
   recover: { icon: '🥶', name: 'リカバリーフロスト', text: '溶けた次のラウンドは、日なたでも溶けない', kind: 'self' },
   phoenix: { icon: '🐦', name: 'フェニックス', text: '太陽になっても、次のラウンドの終わりにライフ2で戻る（1回）', kind: 'self' },
@@ -17,6 +17,16 @@ export const ABILITIES = {
   roller: { icon: '🎲', name: 'ハイローラー', text: '3ラウンド、影で助かればライフ+1。溶けると、ダメージが1増える', kind: 'self' },
   drain: { icon: '🧛', name: 'ヒートドレイン', text: '2人以上が溶けたとき、自分が影で助かっていれば、ライフ+1', kind: 'self' },
   gift: { icon: '🎁', name: 'ミステリーギフト', text: '中身はおたのしみ。ランダムなスキルを2つもらう', kind: 'self' },
+  penguin: { icon: '🐧', name: 'ペンギンバディ', text: '3ラウンド、となりにペンギンが立つ。あなたかペンギンが影なら助かる', kind: 'self' },
+  wall: { icon: '🧱', name: 'スノーウォール', text: '日なたで止まったとき、となりに人がいれば、雪の壁が立つ。その人もいっしょに守ってしまう（2回）', kind: 'self' },
+  cloud: { icon: '☁️', name: 'クラウドカバー', text: '3ラウンド、頭の上に雲がうかぶ。あなたと、となりの人は、影が足りなくても助かりやすい', kind: 'self' },
+  sled: { icon: '🛷', name: 'スノースレッド', text: '日なたで止まったら、となりの影へすべり込む（次のラウンドは休み）', kind: 'self' },
+  stay: { icon: '🚪', name: 'ハウスステイ', text: '日なたで止まったら、いちばん近い家の中に隠れて助かる（1回）', kind: 'self' },
+  copy: { icon: '🐱', name: 'コピーキャット', text: '1位の人のスキルを1つまねる（まねるものがなければ、スノーチャージ）', kind: 'self' },
+  magnet: { icon: '🧲', name: 'マグネットプル', text: '着地すると、2マス先の人を1マス引き寄せる。その人が溶けたら、ライフを1うばう', kind: 'foe' },
+  bound: { icon: '🦔', name: 'バウンドボディ', text: '同じマスに来た人や、押してきた人を、はね返す。押してきた人が溶けたら、ライフを1うばう', kind: 'foe' },
+  bomb: { icon: '💣', name: 'スノーボム', text: '立っていたマスに爆弾を残し、次のラウンド、まわりに来た人をはじき飛ばす。その人が溶けたら、ライフを1うばう', kind: 'foe' },
+  build: { icon: '🗼', name: 'ビルドアップ', text: 'あなたのとなりに、時計塔が建つ。その塔のおかげで助かると、ライフ+1', kind: 'town' },
   house: { icon: '🏠', name: 'ホームガード', text: '日なたで止まったら、建物が1マス跳んできて、あなたをかばう（次のラウンドは休み）', kind: 'town' },
   tree: { icon: '🎄', name: 'ギガツリー', text: '近くの木が2本、塔の高さまで伸びる。巨大な木の影で助かると、ライフ+1', kind: 'town' },
   move: { icon: '🏗️', name: 'タウンシャッフル', text: '2ラウンド、太陽が止まった瞬間に町が全部引っこす。時計塔は、あなたをかばう', kind: 'field' },
@@ -38,11 +48,13 @@ export const FUSIONS = {
   hatter: { a: 'hat', b: 'heal', icon: '🧢', name: 'エンドレスハット', text: '身代わりの帽子が、2ラウンドごとに戻る' },
   rewind: { a: 'swap', b: 'clock', icon: '⏳', name: 'タイムリープ', text: 'シャドウスワップが、1ラウンドおきに何度でも使える' },
   forest: { a: 'tree', b: 'house', icon: '🌲', name: 'ギガフォレスト', text: '木が全部巨大になり、建物は3マス先からでも、かばいに来る' },
+  parade: { a: 'penguin', b: 'sled', icon: '🐧', name: 'ペンギンパレード', text: '3ラウンド、ペンギンが4羽、広場に散らばる。1羽でも影なら助かる' },
+  chain: { a: 'bomb', b: 'magnet', icon: '🧨', name: 'チェーンリアクション', text: '着地すると、2マス先までの人を引き寄せて、まとめて遠くへはじき飛ばす' },
 } as const satisfies Record<string, { a: Ability; b: Ability; icon: string; name: string; text: string }>;
 export type Fusion = keyof typeof FUSIONS;
 export const FUSION_IDS = Object.keys(FUSIONS) as Fusion[];
 /** 1人が1つ持てば足りるもの（2つ目は、ライフ+1に変わる） */
-export const ONCE: readonly Ability[] = ['parasol', 'freeze', 'clock', 'sumo', 'house', 'armor', 'small', 'recover', 'double', 'lucky', 'drain'];
+export const ONCE: readonly Ability[] = ['parasol', 'freeze', 'clock', 'sumo', 'house', 'armor', 'small', 'recover', 'double', 'lucky', 'drain', 'sled', 'magnet', 'bound', 'bomb', 'build'];
 export const FIELD_KINDS = ['ice', 'move', 'twin', 'summer', 'glare', 'beam'] as const;
 export type FieldKind = typeof FIELD_KINDS[number];
 /** そのスキルを足すと、発動できるようになるユニゾン。なければ null */

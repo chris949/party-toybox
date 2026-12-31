@@ -6,7 +6,7 @@ import { Clock, inCubic, inOut, outBack, outCubic } from '../clock';
 import { DIRS, type Block, type Shade } from '../../../src/modes/snow/engine';
 import { sfx } from '../sfx';
 import { TUNE } from '../../../src/modes/snow/tune';
-import { EMBER, Particles, SMOKE } from './snowman';
+import { COLORS, EMBER, Particles, SMOKE, toyMat } from './snowman';
 import { Sun } from './sun';
 
 const TAU = Math.PI * 2, RING = 5.3;
@@ -46,7 +46,7 @@ export class World {
   bros: number[] = [];
   broGain = 1;
   private flag = new THREE.Group();
-  private hands: { h: THREE.Object3D; m: THREE.Object3D }[] = [];
+  private hands: { of: THREE.Group; h: THREE.Object3D; m: THREE.Object3D }[] = [];
   private blocks = new Map<number, THREE.Group>();
   private parts = new Map<string, THREE.Object3D[]>();
   private uHeat = { value: 0 };
@@ -258,11 +258,11 @@ export class World {
   }
 
   // ───────────── 町 ─────────────
-  private dress(g: THREE.Group, type: string) {
-    g.clear(); for (const p of this.parts.get(type) ?? []) g.add(p.clone()); g.userData.type = type;
+  private dress(g: THREE.Group, type: string, owner?: number) {
+    g.clear(); for (const p of this.parts.get(type) ?? []) g.add(p.clone()); g.userData.type = type; g.userData.owner = owner;
     if (type === 'tower') {
       const ink = new THREE.MeshBasicMaterial({ color: '#3a2630' });
-      this.hands = [];
+      this.hands = this.hands.filter(q => q.of !== g);
       for (let k = 0; k < 4; k++) {
         const f = new THREE.Group();
         f.position.set(0, 3.42, 0);
@@ -275,16 +275,22 @@ export class World {
           f.add(h);
           return h;
         };
-        this.hands.push({ h: make(0.032, 0.12, 0.435), m: make(0.02, 0.175, 0.445) });
+        this.hands.push({ of: g, h: make(0.032, 0.12, 0.435), m: make(0.02, 0.175, 0.445) });
         g.add(f);
       }
+    }
+    // ビルドアップの塔には、建てた人の色の帯（屋根の上だと、画面の外に切れる）
+    if (owner != null) for (const y of [0.98, 2.02]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.8), toyMat(COLORS[owner])); band.position.y = y; band.receiveShadow = true; g.add(band);
     }
   }
   /** 町を、ルールの状態どおりに置き直す（演出なし） */
   town(list: readonly Block[]) {
+    // 前の試合で建った塔が、次の試合に残らないように
+    for (const [id, g] of this.blocks) if (!list.some(b => b.id === id)) { this.scene.remove(g); this.blocks.delete(id); this.hands = this.hands.filter(q => q.of !== g); }
     for (const b of list) {
       let g = this.blocks.get(b.id);
-      if (!g) { g = new THREE.Group(); this.blocks.set(b.id, g); this.scene.add(g); } if (g.userData.type !== b.type) this.dress(g, b.type);
+      if (!g) { g = new THREE.Group(); this.blocks.set(b.id, g); this.scene.add(g); } if (g.userData.type !== b.type || g.userData.owner !== b.owner) this.dress(g, b.type, b.owner);
       g.position.copy(toWorld(this.shade.cells[b.cell], 0));
       g.scale.setScalar(1);
       g.rotation.set(0, 0, 0);
@@ -344,6 +350,14 @@ export class World {
     g.scale.setScalar(1);
     this.trauma = Math.min(1, this.trauma + 0.3);
   }
+  /** 新しい塔が、地面からせり上がる */
+  async sprout(id: number) {
+    const g = this.blocks.get(id)!;
+    sfx.grow(); this.fx.burst(g.position, 22, 3, 0.07);
+    await this.clock.tween(820, v => { g.position.y = -4.2 * (1 - v); }, outBack);
+    g.position.y = 0; sfx.stomp(); this.trauma = Math.min(1, this.trauma + 0.4); this.fx.burst(g.position, 16, 2.4, 0.07);
+  }
+  blockOf(id: number) { return this.blocks.get(id)!; }
   /** 焼けた建物が、建て直る */
   async rebuild(id: number) {
     const g = this.blocks.get(id)!;

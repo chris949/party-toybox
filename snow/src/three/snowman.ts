@@ -33,7 +33,7 @@ const G = {
 // 手で丸めたような、少しでこぼこした玉
 const lumpy = (() => { const g = new THREE.SphereGeometry(1, 24, 16), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), k = 1 + 0.022 * (Math.sin(v.x * 5 + 1) + Math.sin(v.y * 6 + 2) + Math.sin(v.z * 5.5 + 4)); p.setXYZ(i, v.x * k, v.y * k * 0.95, v.z * k); } g.computeVertexNormals(); return g; })();
 const SNOW = toyMat('#f8fbff', true), COAL = toyMat('#20242c'), CARROT = toyMat('#f0803a'), TWIG = toyMat('#6b4a30'), IRON = toyMat('#8b93a3'),
-  CREAM = toyMat('#fff4e4'), ICE = toyMat('#7cc4f2', true), GLASS = toyMat('#e6f7ff', true), FLAME = toyMat('#ff5a2e'), FLAME2 = toyMat('#ffb02e'), STRAW = toyMat('#e8c27a'), NAVY = toyMat('#2a2f5e');
+  CREAM = toyMat('#fff4e4'), ICE = toyMat('#7cc4f2', true), GLASS = toyMat('#e6f7ff', true), FLAME = toyMat('#ff5a2e'), FLAME2 = toyMat('#ffb02e'), STRAW = toyMat('#e8c27a'), NAVY = toyMat('#2a2f5e'), SPIKE = toyMat('#4d8fd6');
 /** 凍った体を包む、すきとおった氷 */
 const FROST = new THREE.MeshLambertMaterial({ color: '#a8dcff', emissive: '#3f7fb8', emissiveIntensity: 0.35, transparent: true, opacity: 0.42, depthWrite: false });
 /** 火の粉と煙の材質 */
@@ -43,6 +43,7 @@ const mesh = (g: THREE.BufferGeometry, m: THREE.Material, s: [number, number, nu
   const o = new THREE.Mesh(g, m); o.scale.set(...s); o.position.set(...p); o.castShadow = o.receiveShadow = true; return o;
 };
 
+export { G as SHAPES, mesh, SNOW, COAL, CARROT, CREAM };
 /** 帽子は人ごとに違う形（色だけでなく、形でも見分けられるように） */
 export function makeHat(kind: number, color: string) {
   const g = new THREE.Group(), c = toyMat(color);
@@ -96,7 +97,9 @@ export class Snowman {
   k = 1;
   /** ライフが0になった瞬間：帽子の下から目だけ見える水たまり。このあと太陽になって昇る */
   flat = false;
-  private gear: Record<'hat' | 'parasol' | 'sumo' | 'igloo' | 'armor' | 'mirror' | 'phoenix' | 'frost', THREE.Group>;
+  /** 頭の上に雲があるか（名札を、その上に出す） */
+  get cloudy() { return this.gear.cloud.visible; }
+  private gear: Record<'hat' | 'parasol' | 'sumo' | 'igloo' | 'armor' | 'mirror' | 'phoenix' | 'frost' | 'cloud' | 'bound', THREE.Group>;
   private eyes: THREE.Mesh[] = []; private mouth: THREE.Mesh; private seed = Math.random() * 9; private hatTilt: number;
   constructor(public id: number, public color: string, private clock: Clock, private fx: Particles) {
     this.low = mesh(lumpy, SNOW, [0.31, 0.29, 0.31], [0, 0.265, 0]);
@@ -132,9 +135,9 @@ export class Snowman {
     this.puddle.position.y = 0.006;
     this.puddle.scale.setScalar(0.001);
     this.puddle.renderOrder = 1;
-    // スキルの持ち物：デコイハット（重ねた麦わら帽子）・サンシェード・まわし・アイスドーム・氷のよろい・鏡・火の鳥の羽・凍った体
-    const G4 = () => { const g = new THREE.Group(); g.visible = false; return g; }, hat = G4(), parasol = G4(), sumo = G4(), igloo = G4(), armor = G4(), mirror = G4(), phoenix = G4(), frost = G4();
-    this.gear = { hat, parasol, sumo, igloo, armor, mirror, phoenix, frost };
+    // スキルの持ち物：デコイハット（重ねた麦わら帽子）・サンシェード・まわし・アイスドーム・氷のよろい・鏡・火の鳥の羽・凍った体・雲・とげ
+    const G4 = () => { const g = new THREE.Group(); g.visible = false; return g; }, hat = G4(), parasol = G4(), sumo = G4(), igloo = G4(), armor = G4(), mirror = G4(), phoenix = G4(), frost = G4(), cloud = G4(), bound = G4();
+    this.gear = { hat, parasol, sumo, igloo, armor, mirror, phoenix, frost, cloud, bound };
     hat.add(
       mesh(G.cyl, STRAW, [0.27, 0.022, 0.27]), mesh(G.ball, STRAW, [0.16, 0.13, 0.16], [0, 0.03, 0]),
       mesh(G.cyl, toyMat('#d8434e'), [0.163, 0.035, 0.163], [0, 0.03, 0])
@@ -168,8 +171,17 @@ export class Snowman {
     phoenix.add(...[-0.55, 0, 0.55].map((r, i) => { const f = mesh(G.cone, i === 1 ? FLAME : FLAME2, [0.05, i === 1 ? 0.4 : 0.3, 0.025], [Math.sin(-r) * 0.16, 0.2 + Math.cos(r) * 0.13, -0.17]); f.rotation.z = r; return f; }));
     this.head.add(phoenix);
     const cube = new THREE.Mesh(G.box, FROST); cube.scale.set(0.74, 1.02, 0.74); cube.position.y = 0.5; cube.renderOrder = 2; frost.add(cube);
-    this.body.add(parasol, sumo, igloo, armor, mirror, frost);
-    this.root.add(this.puddle, this.body);
+    // 雲は、頭の上にうかべ、守られる範囲（まわり8マス）を、足もとのうすい影で見せる
+    cloud.add(...([[0, 0, 0.27], [0.28, -0.04, 0.2], [-0.28, -0.04, 0.2], [0.12, 0.13, 0.21], [-0.14, 0.11, 0.18]] as const).map(([x, y, r]) => { const b = mesh(G.ball, SNOW, [r, r * 0.72, r], [x, 1.72 + y, 0]); b.castShadow = b.receiveShadow = false; return b; }));
+    const under = new THREE.Mesh(G.disc, new THREE.MeshBasicMaterial({ color: '#2b3f86', transparent: true, opacity: 0.2, depthWrite: false }));
+    under.rotation.x = -Math.PI / 2; under.position.y = 0.01; under.scale.setScalar(1.42); under.renderOrder = 1; under.name = 'under';
+    cloud.add(under);
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4, y = 0.13 + (i % 3) * 0.12, r = 0.36 - (i % 3) * 0.03, c4 = mesh(G.cone, SPIKE, [0.055, 0.26, 0.055], [Math.sin(a) * r, y, Math.cos(a) * r]);
+      c4.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(a), 0.15, Math.cos(a)).normalize()); bound.add(c4);
+    }
+    this.body.add(parasol, sumo, igloo, armor, mirror, frost, bound);
+    this.root.add(this.puddle, this.body, cloud);
   }
   wear(m: Man) {
     const f = m.fused as string[], g = m.got as string[];
@@ -181,6 +193,8 @@ export class Snowman {
     this.gear.mirror.visible = m.mirror > 0;
     this.gear.phoenix.visible = m.phoenix > 0;
     this.gear.frost.visible = m.frost;
+    this.gear.cloud.visible = m.cloud > 0;
+    this.gear.bound.visible = g.includes('bound');
     this.flat = false;
     this.root.visible = m.size > 0;
     this.rest();
@@ -227,6 +241,7 @@ export class Snowman {
     const b = Math.sin(t * 0.0026 + this.seed);
     this.body.scale.set(this.k * (1 - b * 0.012), this.k * (1 + b * 0.018), this.k * (1 - b * 0.012));
     this.head.rotation.z = Math.sin(t * 0.0013 + this.seed * 2) * 0.05;
+    this.gear.cloud.position.y = Math.sin(t * 0.002 + this.seed) * 0.03; this.gear.cloud.getObjectByName('under')!.position.y = 0.01 - this.gear.cloud.position.y;
     this.arms.forEach((a, i) => { a.rotation.z = Math.sin(t * 0.0031 + this.seed + i) * 0.12; });
   }
   at(v = new THREE.Vector3(0, 0.5, 0)) { return this.body.localToWorld(v.clone()); }

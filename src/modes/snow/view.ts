@@ -39,6 +39,7 @@ export function rowsOf(st: State): Row[] {
   return st.men.map(m => ({
     id: m.id, name: m.name, size: m.size, safe: m.safe, skills: [...new Set(m.got)], unisons: [...m.fused], aimed: target === m.id, spent: spent(m), note: {
       ...(m.mirror ? { mirror: `あと${m.mirror}回` } : {}), ...(m.roller ? { roller: `あと${m.roller}ラウンド` } : {}), ...(m.frost ? { recover: 'いま、カチコチ' } : {}),
+      ...(m.wall ? { wall: `あと${m.wall}回` } : {}), ...(m.penguin ? { penguin: `あと${m.penguin}ラウンド` } : {}), ...(m.cloud ? { cloud: `あと${m.cloud}ラウンド` } : {}), ...(m.rest.sled ? { sled: '休み中' } : {}),
     },
   }));
 }

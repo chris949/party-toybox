@@ -1,12 +1,12 @@
 // スキルセレクト：ライフの少ない人から1枚ずつ取る。だれが何をそろえたかは、札には出さない（自分のメニューで確かめる）
 import { SNOW_CPU_PICK_MS, SNOW_PICK_MS } from '../../../src/core/constants';
-import { DRAFT_ROUNDS, suns, type State, type Taken } from '../../../src/modes/snow/engine';
+import { DRAFT_ROUNDS, has, suns, type State, type Taken } from '../../../src/modes/snow/engine';
 import { cardsLeft, type Last } from '../../../src/modes/snow/rules';
 import { ABILITIES, ready, type Ability } from '../../../src/modes/snow/skills';
 import type { SnowView } from '../../../src/modes/snow/view';
 import { toParent } from '../link';
 import { sfx } from '../sfx';
-import { $, acting, clock, countdown, focus, G, ME, name, one, say, sizeOf, sunSay, world } from '../stage';
+import { $, acting, clock, countdown, focus, G, ME, name, one, plant, say, sizeOf, sunSay, world } from '../stage';
 import { COLORS } from '../three/snowman';
 import { comeback } from './ghost';
 import { openMenu, refresh } from './players';
@@ -106,12 +106,12 @@ export function closeDraft() {
 }
 
 /** スキルを取った瞬間の演出 */
-async function gained(before: State, { id, as, inside, trees }: Taken) {
+async function gained(before: State, { id, as, inside, from, trees, built }: Taken) {
   const st = G.st, m = G.men[id], grew = st.men[id].size > before.men[id].size, sun = !st.men[id].size;
   say(`${name(id)}：${ABILITIES[as].icon} ${ABILITIES[as].name}`, 1100);
-  // ミステリーギフト：中身を1つずつ明かす
+  // ミステリーギフト・コピーキャット：中身を1つずつ明かす
   if (inside.length) { sfx.whirl(); await clock.wait(800); }
-  for (const a of inside) { sfx.take(); say(`🎁 → ${ABILITIES[a].icon} ${ABILITIES[a].name}！`, 1200); await clock.wait(950); }
+  for (const a of inside) { sfx.take(); say(from == null ? `🎁 → ${ABILITIES[a].icon} ${ABILITIES[a].name}！` : has(before.men[from], a) ? `🐱 ${name(from)}の ${ABILITIES[a].icon} ${ABILITIES[a].name}を、まねた！` : `🐱 まねるものがない… ${ABILITIES[a].icon} ${ABILITIES[a].name}`, 1200); await clock.wait(950); }
   const k = sizeOf(id, st.men[id].size);
   if (grew && !before.men[id].size) await comeback(id, st.men[id].cell, st.men[id].size); else if (!sun && (grew || Math.abs(k - m.k) > 0.001)) await acting(m, () => m.grow(k));
   refresh(st); if (!grew && !sun) await acting(m, () => m.hop(m.root.position.clone(), 0.55, 300));
@@ -119,6 +119,8 @@ async function gained(before: State, { id, as, inside, trees }: Taken) {
   if (id === ME && ready(st.men[ME]).length > ready(before.men[ME]).length) {
     sfx.freeze(); say('ユニゾンがそろった！ 次の計画で発動できる', 1700); await clock.wait(900);
   }
+  plant(st);
+  if (built.length) { world.town(st.town); await Promise.all(built.map(b => world.sprout(b))); }
   if (trees.length) await Promise.all(trees.map(async (t, i) => { await clock.wait(i * 160); await world.growTree(t); }));
   if (suns(st).length > suns(before).length) { await world.setSuns(st.bro); sunSay('兄貴、来たぜ！', 1300); await clock.wait(350); }
   for (const a of [as, ...inside]) if (a === 'summer' || a === 'beam' || a === 'glare') {

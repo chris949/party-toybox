@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { SnowView } from '../../src/modes/snow/view';
 import { toParent } from './link';
 import { hush, setVolume, unlock } from './sfx';
-import { $, at, busy, clock, focus, G, ME, setMe, shade, sizeOf, spread, talk, world } from './stage';
+import { $, at, busy, clock, focus, G, inside, ME, plant, props, setMe, shade, sizeOf, spread, talk, world } from './stage';
 import { COLORS, makeHat, Snowman } from './three/snowman';
 import { closeDraft, openDraft, showTake } from './screens/draft';
 import { closePlan, dragSun, openPlan, pickTile } from './screens/plan';
@@ -14,6 +14,7 @@ import { replay } from './screens/round';
 /** いまの状態のとおりに、雪だるま・町・太陽を置き直す */
 function setup() {
   for (const m of G.men) world.scene.remove(m.root);
+  props.reset(); inside.clear();
   busy.clear(); G.armed.clear(); G.cards = []; makeTags(G.st);
   G.men = G.st.men.map(m => {
     const s = new Snowman(m.id, COLORS[m.id], clock, world.fx);
@@ -25,6 +26,7 @@ function setup() {
   });
   world.makeGhosts(G.st.men.length, i => ({ color: COLORS[i], hat: makeHat(i, COLORS[i]) }));
   world.town(G.st.town);
+  plant(G.st);
   world.setDir(G.st.dir);
   void world.setSuns(G.st.bro, true);
   world.broGain = 1;
@@ -148,14 +150,16 @@ function frame(now: number) {
   cost.push(ms); if (cost.length > 120) cost.shift();
   fit();
   G.men.forEach((m, i) => { if (!busy.has(m)) { m.root.rotation.y = Math.PI / 4 + world.yaw; m.idle(clock.now + i * 700); } });
+  props.idle(clock.now);
   world.frame(ms, frames % 3 === 0 || down != null);
   $('heat').style.opacity = String(Math.max(0, world.heatNow * 1.1 - 0.12).toFixed(3));
   // 名札どうしが重なったら、上下に逃がす（急に飛ばないよう、少しずつ寄せる）
   const pos = G.men.map((m, i) => {
     const up = world.ghostScreen(i);
     if (up) return up;
+    const home = inside.get(i); if (home) return world.screen(home.home.clone().setY(1.9));
     if (!m.root.visible) return { x: HIDDEN.x, y: HIDDEN.y - i * 40 };
-    return world.screen(m.root.position.clone().add(new THREE.Vector3(0, (m.flat ? 0.42 : 1.28 * m.k + 0.06) + (world.tall.get(i) ?? 0), 0)));
+    return world.screen(m.root.position.clone().add(new THREE.Vector3(0, (m.flat ? 0.42 : (m.cloudy ? 2.06 : 1.28 * m.k + 0.06)) + (world.tall.get(i) ?? 0), 0)));
   });
   const free = spread(pos.map(p => ({ x: p.x, y: p.y })), 74, 25, true);
   G.men.forEach((_, i) => {

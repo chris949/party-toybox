@@ -5,6 +5,7 @@ import {
   type Shade, type State
 } from './engine';
 import type { Random } from '../../core/random';
+import { TUNE } from './tune';
 import W from './weights.json';
 
 /** read=影を読む／now=いま影の所に立つ／wild=適当 */
@@ -25,7 +26,9 @@ export function cpuPlan(st: State, m: Man, brain: Brain, s: Shade, rnd: Random):
       let q = ok.get(d); if (q == null) ok.set(d, q = Number(wallSafe(s, st, m, cell, d, target))); return q;
     };
     let cover = 1;
-    if (bros) { let n = 0; for (let d = 0; d < DIRS; d++) n += at(d); cover = (0.25 + n / DIRS) ** bros; } if (ghosts) { let n = 0; for (let d = 0; d < DIRS; d++) n += Number(inBeam(s, cell, d) && !at(d)); cover *= (1 - n / DIRS) ** ghosts; } for (let h = lo; h <= hi; h++) { let v = rnd() * 0.35; for (let k = 0; k < 9; k++) v += w[k] * at(wrap(st.dir + mid + h * my + k - 4)); top.push({ cell, hours: h, v: v * cover }); }
+    // スノーボムの持ち主がいま立っているマスのまわりは、爆発するので避ける
+    if (st.men.some(o => o !== m && o.size && has(o, 'bomb') && Math.hypot(s.cells[o.cell][0] - s.cells[cell][0], s.cells[o.cell][1] - s.cells[cell][1]) < TUNE.bombReach)) cover = 0.55;
+    if (bros) { let n = 0; for (let d = 0; d < DIRS; d++) n += at(d); cover *= (0.25 + n / DIRS) ** bros; } if (ghosts) { let n = 0; for (let d = 0; d < DIRS; d++) n += Number(inBeam(s, cell, d) && !at(d)); cover *= (1 - n / DIRS) ** ghosts; } for (let h = lo; h <= hi; h++) { let v = rnd() * 0.35; for (let k = 0; k < 9; k++) v += w[k] * at(wrap(st.dir + mid + h * my + k - 4)); top.push({ cell, hours: h, v: v * cover }); }
   }
   const best = pickOne(top.sort((a, b) => b.v - a.v).slice(0, 6), rnd); return out(best.cell, best.hours);
 }
@@ -44,7 +47,7 @@ export function cpuTake(st: State, m: Man, cards: readonly Ability[], rnd: Rando
   const behind = ranking(st).findIndex(o => o.id === m.id) / Math.max(1, st.men.length - 1) - 0.5; // -0.5=1位、+0.5=最下位
   const v = (a: Ability) => {
     const as = ONCE.includes(a) && has(m, a) ? 'heal' : a, f = fusionWith(m.got, m.fused, as), w = W.abilities[as];
-    return w.win + w.comeback * behind + (f ? W.fusions[f].bonus : 0) + (as === 'heal' && m.size >= MAX_SIZE ? -8 : 0) + (m.size ? 0 : as === 'heal' || as === 'phoenix' ? 14 : as === 'gift' ? 0 : ABILITIES[as].kind === 'self' ? -4 : 0) + rnd() * 7;
+    return w.win + w.comeback * behind + (f ? W.fusions[f].bonus : 0) + (as === 'heal' && m.size >= MAX_SIZE ? -8 : 0) + (m.size ? 0 : as === 'heal' || as === 'phoenix' ? 14 : as === 'gift' ? 0 : ABILITIES[as].kind === 'self' || ABILITIES[as].kind === 'foe' ? -4 : 0) + rnd() * 7;
   };
   return cards.map(a => ({ a, v: v(a) })).sort((a, b) => b.v - a.v)[0].a;
 }
