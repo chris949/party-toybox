@@ -55,7 +55,7 @@ export function play(
       assert.equal(new Set(cards).size, n, '札は人数ぶんあって、かぶらない');
       const order = draftOrder(st, rnd);
       assert.ok(st.men[order[0]].size <= st.men[order[n - 1]].size, 'ライフの少ない人から選ぶ');
-      order.forEach((id, i) => { const a = random ? cards[Math.floor(rnd() * cards.length)] : cpuTake(st, st.men[id], cards, rnd), r = take(st, id, a, shade); cards = cards.filter(c => c !== a); st = r.state; if (r.taken.after > r.taken.before) show(id, 'heal'); T.picks.push({ id, a: r.taken.as, behind: i < n / 2 }); check(st); });
+      order.forEach((id, i) => { const a = random ? cards[Math.floor(rnd() * cards.length)] : cpuTake(st, st.men[id], cards, rnd), r = take(st, id, a, shade, rnd); cards = cards.filter(c => c !== a); st = r.state; if (r.taken.after > r.taken.before) show(id, 'heal'); T.picks.push({ id, a: r.taken.as, behind: i < n / 2 }); check(st); });
       assert.equal(cards.length, 0);
     }
     const plans = st.men.map(m => cpuPlan(st, m, brains[m.id], shade, rnd)), before = JSON.stringify(st), r = resolve(st, plans, shade, rnd);
@@ -67,12 +67,17 @@ export function play(
       if (s.t === 'judge') {
         const who = glared(live);
         assert.deepEqual(s.out.map(o => o.safe), live.men.map(m => m.size > 0 && judge(shade, live, m, who).safe), '出来事を順に当てはめると、判定と同じになる');
-        for (const o of s.out) assert.equal(o.heal === 'back', o.hits.length > 0, '光を当てて溶かした人だけが、復活する');
+        for (const o of s.out) {
+          assert.equal(o.back === 'hit', o.hits.length > 0, '光を当てて溶かした人は、復活する');
+          assert.ok(o.before ? !o.back : !o.fall && !o.gains.length, '太陽の人は、溶けも回復もしない');
+          assert.equal(o.back ? o.low + o.after : o.low + o.gains.length, o.after, '溶けた直後のライフ＋増えた分＝終わりのライフ');
+        }
       }
       applyStep(live, s);
       T.ev[s.t] = (T.ev[s.t] ?? 0) + 1;
       if (s.t === 'slide') show(field(live, 'ice')!.owner, 'ice');
       else if (s.t === 'push') show(s.by, 'sumo');
+      else if (s.t === 'firm') show(s.id, 'armor');
       else if (s.t === 'walk') show(s.owner, 'house');
       else if (s.t === 'beam') show(s.owner, 'beam');
       else if (s.t === 'swap') show(s.id, 'swap');
@@ -83,13 +88,14 @@ export function play(
       T.wipe += +(hit.length === here.length);
       T.safe += here.length - hit.length;
       T.turns += here.length;
-      T.back += s.out.filter(o => o.heal === 'back').length;
+      T.back += s.out.filter(o => o.back).length;
       T.ghost += n - here.length;
       for (const o of s.out) {
-        if (o.hat) show(o.id, 'hat');
+        if (o.ward) show(o.id, o.ward);
         if (o.by) show(o.id, o.by);
-        if (o.heal === 'cold' || o.heal === 'igloo') show(o.id, 'freeze');
-        if (o.heal === 'tree') show(o.id, 'tree');
+        if (o.mirror != null) show(o.mirror, 'mirror');
+        if (o.back === 'phoenix') show(o.id, 'phoenix');
+        for (const g of o.gains) if (g !== 'steal') show(o.id, g === 'cold' || g === 'igloo' ? 'freeze' : g);
         if (o.fall)
           for (const k of ['summer', 'twin', 'glare'] as const) {
             const f = field(live, k); if (f && f.owner !== o.id) show(f.owner, k, k === 'glare' ? 1 / Math.max(1, hit.length) : 1);

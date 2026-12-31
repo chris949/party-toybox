@@ -101,7 +101,7 @@ function pickDeadline(room: RoomState, g: SnowState, ctx: Ctx) {
 }
 
 function pick(room: RoomState, g: SnowState, ability: Ability, ctx: Ctx) {
-  const seat = pickerOf(g)!, before = g.game, r = take(before, seat, ability, SHADE), d = g.draft!;
+  const seat = pickerOf(g)!, before = g.game, r = take(before, seat, ability, SHADE, ctx.random), d = g.draft!;
   g.game = r.state;
   d.took.push({ seat, ability });
   const last: Last = { t: 'take', before, taken: r.taken };

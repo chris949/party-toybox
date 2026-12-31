@@ -3,7 +3,7 @@
 //   見せない：ほかの人の計画（立つマス・進める時間・リベンジサンの止まる所・発動の予約）。解決が始まるまでは、出したかどうかだけ
 import type { RoomState } from '../../core/types';
 import { SNOW_GRACE_MS } from '../../core/constants';
-import { glared, type Plan, type Size, type State } from './engine';
+import { glared, spent, type Plan, type Size, type State } from './engine';
 import { humanSeats, seatOf, type Draft, type Last, type SnowPhase, type SnowState } from './rules';
 import { FUSIONS, FUSION_IDS, ready, type Ability, type Fusion } from './skills';
 
@@ -30,14 +30,16 @@ export function snowView(room: RoomState, g: SnowState, id: string, now: number)
 }
 
 // ───────────── 広場のページが、一覧とメニューに出すもの ─────────────
-export interface Row { id: number; name: string; size: Size; safe: number; skills: Ability[]; unisons: Fusion[]; hat: boolean; aimed: boolean }
+export interface Row { id: number; name: string; size: Size; safe: number; skills: Ability[]; unisons: Fusion[]; aimed: boolean; /** 使いきったスキル。note は、残り回数などのひとこと */ spent: Ability[]; note: Partial<Record<Ability, string>> }
 /** 自分にだけ見せるユニゾンの状態。missing は、足りないほうのスキル */
 export interface UnisonRow { id: Fusion; state: 'ready' | 'almost' | 'used' | 'none'; missing: Ability[] }
 
 export function rowsOf(st: State): Row[] {
   const target = glared(st);
   return st.men.map(m => ({
-    id: m.id, name: m.name, size: m.size, safe: m.safe, skills: [...new Set(m.got)], unisons: [...m.fused], hat: m.hat, aimed: target === m.id,
+    id: m.id, name: m.name, size: m.size, safe: m.safe, skills: [...new Set(m.got)], unisons: [...m.fused], aimed: target === m.id, spent: spent(m), note: {
+      ...(m.mirror ? { mirror: `あと${m.mirror}回` } : {}), ...(m.roller ? { roller: `あと${m.roller}ラウンド` } : {}), ...(m.frost ? { recover: 'いま、カチコチ' } : {}),
+    },
   }));
 }
 /** 本人の画面だけで使う（ほかの人が「いま発動できる」ことは、どこにも出さない） */
