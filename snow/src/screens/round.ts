@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { ABILITIES } from '../../../src/modes/snow/skills';
 import { inOut, outCubic } from '../clock';
-import { alive, applyStep, field, glared, judge, suns, type Fall, type Outcome, type State, type Step } from '../../../src/modes/snow/engine';
+import { alive, applyStep, field, glared, has, judge, paceOf, suns, type Fall, type Gain, type Outcome, type State, type Step } from '../../../src/modes/snow/engine';
 import type { Last } from '../../../src/modes/snow/rules';
+import { TUNE } from '../../../src/modes/snow/tune';
 import { sfx } from '../sfx';
-import { acting, at, busy, clock, focus, G, name, one, rnd, say, shade, shake, sizeK, sunSay, world } from '../stage';
+import { acting, at, busy, clock, focus, G, name, one, rnd, say, shade, shake, sizeOf, sunSay, world } from '../stage';
 import type { Snowman } from '../three/snowman';
 import { comeback, turnSun } from './ghost';
 import { countHours, endHours, rollHours } from './hours';
@@ -56,7 +57,8 @@ export async function replay(last: Extract<Last, { t: 'round' }>, state: State) 
     if (s.t === 'judge') { out = s.out; await burn(out); applyStep(live, s); continue; } if (out.length) { after.push(s); continue; }
     if (s.t === 'sun') {
       settle();
-      await sunRun(s.from, s.total, hours);
+      await sunRun(s.from, s.total, hours, live.men.map(paceOf));
+      if (s.total % TUNE.luckyBy === 0 && alive(live).some(m => has(m, 'lucky'))) { say(`🎰 合計${s.total}は、${TUNE.luckyBy}の倍数！ ラッキーナンバー！`, 1500); sfx.up(); await clock.wait(700); }
       applyStep(live, s);
       stopped = !more(i);
       heat();
@@ -75,8 +77,8 @@ export async function replay(last: Extract<Last, { t: 'round' }>, state: State) 
   for (const s of after) if (s.t !== 'back') await show(s, live);
   men.forEach((m, i) => { mark(i, null); m.mood('normal'); }); refresh(state); focus(null); await clock.wait(380);
 }
-async function sunRun(from: number, total: number, hours: number[]) {
-  await rollHours(hours, from); world.mood('march'); const pace = Math.min(260, 2500 / Math.max(1, total));
+async function sunRun(from: number, total: number, hours: number[], paces: number[]) {
+  await rollHours(hours, from, paces); world.mood('march'); const pace = Math.min(260, 2500 / Math.max(1, total));
   for (let i = 0; i < total; i++) {
     const rest = total - i;
     sfx.tick(i);
@@ -130,7 +132,7 @@ async function show(s: Step, live: State) {
       }
     }
     break;
-    case 'back': say(`${name(s.id)}、カムバック！`, 1500); await comeback(s.id, s.cell); life(s.id, 1); break;
+    case 'back': say(s.size > 1 ? `🐦 フェニックス！ ${name(s.id)}、よみがえる！` : `${name(s.id)}、カムバック！`, 1500); if (s.size > 1) world.ember.burst(at(s.cell), 40, 3.4, 0.06); await comeback(s.id, s.cell, s.size); life(s.id, s.size); break;
     case 'slide': {
       const mine = field(live, 'ice')?.owner === s.id;
       say(mine ? `${name(s.id)}、影へすべり込んだ！` : `${name(s.id)}、つるっ！`, 900);
@@ -150,6 +152,10 @@ async function show(s: Step, live: State) {
       await acting(men[s.id], () => (s.far ? men[s.id].glide(at(s.to), 760) : men[s.id].hop(at(s.to), 0.6, 380, Math.PI * 2)));
       break;
     }
+    case 'firm': say(`${name(s.id)}は、びくともしない！`, 1000);
+    await acting(men[s.by], () => men[s.by].shove(men[s.id].root.position));
+    await acting(men[s.id], () => men[s.id].firm());
+    break;
     case 'walk': say(`ホームガード！ 建物が${name(s.owner)}をかばう！`, 1300);
     await world.hopBlock(s.block, s.to, 1.7);
     if (s.ram) { world.trauma = 0.9; sfx.pop(); } break;
@@ -196,46 +202,78 @@ async function show(s: Step, live: State) {
     default:
   }
 }
+const WHY: Record<Gain, string> = {
+  cold: 'ディープフリーズ', igloo: 'アイスドーム', tree: 'ギガツリーの恵み', lucky: 'ラッキーナンバー', roller: 'ハイローラー', drain: 'ヒートドレイン', steal: '横取り',
+};
 /** 判定。太陽が本気を出し、日なたの人から順に崩れる */
 async function burn(all: Outcome[]) {
-  const out = all.filter(o => o.before), men = G.men, hit = out.filter(o => o.fall), helped = out.find(o => o.shield != null),
-    hats = out.filter(o => o.hat), saved = out.filter(o => o.by === 'parasol');
+  // はね返った光で溶ける人（mirror）は、ミラーコートの持ち主が溶けたあとに見せる
+  const out = all.filter(o => o.before), men = G.men, first = out.filter(o => o.mirror == null), hit = first.filter(o => o.fall),
+    helped = out.find(o => o.shield != null), warded = first.filter(o => o.ward), saved = (['parasol', 'small'] as const).find(a => out.some(o => o.safe && o.by === a));
   world.mood('burn');
   sfx.rumble();
-  if (hit.length || hats.length) { sunSay(one(SUN_BURN), 1200); sfx.sizzle(); } world.heatTo = 1;
+  if (hit.length || warded.length) { sunSay(one(SUN_BURN), 1200); sfx.sizzle(); } world.heatTo = 1;
   shake(0.35);
   if (helped) say(`${name(helped.id)}、${name(helped.shield!)}の影で助かった！`, 1700);
-  else if (saved.length) say(`${saved.map(o => name(o.id)).join('と')}、サンシェードでセーフ！`, 1500);
+  else if (saved) say(`${out.filter(o => o.safe && o.by === saved).map(o => name(o.id)).join('と')}、${ABILITIES[saved].name}でセーフ！`, 1500);
   else if (out.every(o => o.safe)) say('全員、影に入った！', 1500);
   else if (out.every(o => !o.safe)) say('全員、日なた！！', 1500);
   await Promise.all(out.map(o => { const m = men[o.id]; if (!o.safe) for (let i = 0; i < 3; i++) void clock.wait(i * 220).then(() => { world.smoke.burst(m.root.position.clone().setY(0.7), 2, 0.7, 0.07); world.ember.burst(m.root.position, 3 * o.power, 1.4, 0.03); }); return acting(m, () => (o.safe ? (m.flat ? clock.wait(500) : m.phew()) : m.sweat(helped ? 1100 : 820))); }));
-  if (hats.length) {
-    say(`${hats.map(o => name(o.id)).join('と')}、帽子が身代わり！`, 1400);
-    await Promise.all(hats.map(o => acting(men[o.id], () => men[o.id].hatSave(world.ember))));
-  }
+  await ward(warded);
   const queue = [...hit].sort((a, b) => a.before - b.before), two = queue.length > 3;
   while (queue.length) {
-    const g = queue.splice(0, two && queue.length > 1 ? 2 : 1),
-      mid = g.reduce((v, o) => v.add(men[o.id].root.position), new THREE.Vector3()).divideScalar(g.length);
-    focus(mid, g.length > 1 ? 1.12 : 1.3);
-    world.heatTo = 0.5;
-    say(
-      g.map(o => { const lost = o.before - (o.after - o.steal); return `${name(o.id)} ${FALL_NAME[o.fall!]}${lost > 1 ? `（−${lost}！）` : ''}`; }).join('　'),
-      1700
-    );
-    await Promise.all(g.map(async o => { const to = o.after - o.steal; await fall(men[o.id], o.fall!, sizeK(to), to <= 0); mark(o.id, null); life(o.id, to); }));
-    for (const o of g) if (!o.after) { say(`${name(o.id)}、リベンジサンになった！`, 1700); await turnSun(o.id); } }
+    const g = queue.splice(0, two && queue.length > 1 ? 2 : 1);
+    await drop(g);
+    for (const o of g) await reflect(o, out.filter(q => q.mirror === o.id));
+    await sunrise(g);
+  }
   world.mood('cool');
   focus(null);
   world.heatTo = 0.1;
-  const why = { cold: 'ディープフリーズ！ ライフ+1', igloo: 'アイスドームで ライフ+1', tree: 'ギガツリーの恵み ライフ+1' } as const;
   for (const o of out)
-    if (o.heal || o.steal) {
-      say(o.steal ? `${name(o.id)}、ライフをうばった！` : `${name(o.id)}、${why[o.heal as keyof typeof why]}`, 1200);
+    if (o.gains.length) {
+      say(o.gains.every(g => g === 'steal') ? `${name(o.id)}、ライフをうばった！` : `${name(o.id)}、${o.gains.map(g => WHY[g]).join('＋')}！ ライフ+${o.gains.length}`, 1200);
       const m = men[o.id];
-      await acting(m, () => (m.flat ? m.refreeze(sizeK(o.after)) : m.grow(sizeK(o.after))));
+      await acting(m, () => (m.flat ? m.refreeze(sizeOf(o.id, o.after)) : m.grow(sizeOf(o.id, o.after))));
       life(o.id, o.after);
     }
+}
+/** 身代わりがあって、日なたでも溶けなかった人 */
+async function ward(list: Outcome[]) {
+  const men = G.men;
+  for (const [why, text] of [['hat', '帽子が身代わり！'], ['recover', 'カチコチで溶けない！']] as const) {
+    const g = list.filter(o => o.ward === why); if (!g.length) continue;
+    say(`${g.map(o => name(o.id)).join('と')}、${text}`, 1400);
+    await Promise.all(g.map(o => acting(men[o.id], () => (why === 'hat' ? men[o.id].hatSave(world.ember) : men[o.id].firm()))));
+    g.forEach(o => { mark(o.id, null); });
+  }
+}
+/** いっしょに崩れる（1〜2人ずつ） */
+async function drop(g: Outcome[]) {
+  const men = G.men, mid = g.reduce((v, o) => v.add(men[o.id].root.position), new THREE.Vector3()).divideScalar(g.length);
+  focus(mid, g.length > 1 ? 1.12 : 1.3);
+  world.heatTo = 0.5;
+  say(
+    g.map(o => { const lost = o.before - o.low; return `${name(o.id)} ${FALL_NAME[o.fall!]}${lost > 1 ? `（−${lost}！）` : o.by === 'armor' ? '（よろいで −1）' : ''}`; }).join('　'),
+    1700
+  );
+  await Promise.all(g.map(async o => { await fall(men[o.id], o.fall!, sizeOf(o.id, o.low), !o.low); mark(o.id, null); life(o.id, o.low); }));
+}
+/** 溶けきった人は、太陽になる */
+async function sunrise(g: Outcome[]) {
+  for (const o of g) if (!o.after) { say(`${name(o.id)}、リベンジサンになった！`, 1700); await turnSun(o.id); }
+}
+/** ミラーコート：溶けた人から光がはね返り、まわりの助かった人も溶ける */
+async function reflect(from: Outcome, list: Outcome[]) {
+  if (!list.length) return;
+  const men = G.men, eye = men[from.id].root.position.clone().setY(0.35);
+  focus(eye, 1.15);
+  say(`🪞 ミラーコート！ ${name(from.id)}が、光をはね返した！`, 1600);
+  await clock.wait(500);
+  await Promise.all(list.map(o => { men[o.id].mood('panic'); return world.ray(eye, men[o.id].root.position.clone().setY(0.45)); }));
+  await ward(list.filter(o => o.ward));
+  const hit = list.filter(o => o.fall);
+  while (hit.length) { const g = hit.splice(0, 2); await drop(g); await sunrise(g); }
 }
 async function fall(m: Snowman, f: Fall, next: number, flat = false) {
   const tag = tagOf(m.id), s = SHAKE[f];

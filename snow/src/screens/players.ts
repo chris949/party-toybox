@@ -27,7 +27,7 @@ export function makeTags(st: State) {
 const pips = (n: number) => (n ? Array.from({ length: MAX_SIZE }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('') : '<em>☀️ 太陽</em>');
 function row(p: Row, can: boolean) {
   const mine = p.id === ME, list = [...p.unisons, ...p.skills];
-  const chip = (a: (typeof list)[number]) => `<span class="${a in FUSIONS ? 'u' : ''}">${describe(a).icon}${mine ? ` ${describe(a).name}` : ''}</span>`;
+  const chip = (a: (typeof list)[number]) => `<span class="${a in FUSIONS ? 'u' : (p.spent as string[]).includes(a) ? 'off' : ''}">${describe(a).icon}${mine ? `<b> ${describe(a).name}</b>` : ''}</span>`;
   const skills = mine && !list.length ? '<span class="none">スキルはまだない</span>' : list.map(chip).join('');
   return `<button type="button" class="pl${mine ? ' me' : ''}${can ? ' can' : ''}${p.size ? '' : ' sun'}" data-id="${p.id}" style="--c:${COLORS[p.id]}" aria-expanded="${open === p.id}">
     <span class="who">${p.name}${p.aimed ? ' 🎯' : ''}</span><span class="life" aria-label="ライフ${p.size}">${pips(p.size)}</span><span class="sk">${skills}</span>${can ? '<span class="uni">⚡ ユニゾン可能</span>' : ''}</button>`;
@@ -38,7 +38,7 @@ export function refresh(s: State) {
   // 自分を一番上に出す（席の番号は、試合ごとにくじで決まるため）
   $('players').innerHTML = rowsOf(s).sort((a, b) => +(b.id === ME) - +(a.id === ME)).map(p => row(p, p.id === ME && can)).join('');
   s.men.forEach((m, i) => { G.men[i].wear(m); });
-  $('fields').innerHTML = s.fields.map(f => `<span class="${ABILITIES[f.kind].kind === 'field' ? 'town' : ''}">${ABILITIES[f.kind].icon} ${f.kind === 'twin' && f.big ? FUSIONS.trio.name : ABILITIES[f.kind].name} あと${f.left}</span>`).join('');
+  $('fields').innerHTML = s.fields.map(f => `<span class="${ABILITIES[f.kind].kind === 'field' ? 'town' : ''}">${ABILITIES[f.kind].icon} <b>${f.kind === 'twin' && f.big ? FUSIONS.trio.name : ABILITIES[f.kind].name} </b>あと${f.left}</span>`).join('');
   world.iceTo = field(s, 'ice') ? 1 : 0;
   world.heatTo = field(s, 'summer') ? 0.34 : 0;
   if (open != null) menu(s);
@@ -84,7 +84,7 @@ function menu(s: State) {
   const p = rowsOf(s)[id], keep = e.scrollTop,
     item = (icon: string, title: string, text: string, cls = '') => `<div class="it ${cls}"><i>${icon}</i><b>${title}</b><span>${text}</span></div>`;
   e.innerHTML = `<header style="--c:${COLORS[id]}"><b>${p.name}</b><span class="life">${pips(p.size)}</span><small>助かった ${p.safe}回</small><button type="button" class="x" aria-label="閉じる">✕</button></header>
-    ${p.size ? '' : '<p class="note">リベンジサン：輪の好きな所から、まん中へまっすぐ光を当てる。当てた相手が溶けたら、雪だるまに復活</p>'}<h3>スキル</h3>${p.skills.length ? p.skills.map(a => item(ABILITIES[a].icon, ABILITIES[a].name, a === 'hat' && !p.hat ? '使いきった' : ABILITIES[a].text)).join('') : '<p class="note">まだ持っていない。3・5・7ラウンドの前に選べる</p>'}
+    ${p.size ? '' : '<p class="note">リベンジサン：輪の好きな所から、まん中へまっすぐ光を当てる。当てた相手が溶けたら、雪だるまに復活</p>'}<h3>スキル</h3>${p.skills.length ? p.skills.map(a => (p.spent.includes(a) ? item(ABILITIES[a].icon, ABILITIES[a].name, '使いきった', 'none') : item(ABILITIES[a].icon, ABILITIES[a].name + (p.note[a] ? `<small>${p.note[a]}</small>` : ''), ABILITIES[a].text))).join('') : '<p class="note">まだ持っていない。3・5・7ラウンドの前に選べる</p>'}
     ${id === ME ? '<h3>ユニゾン<small>ほかの人には見えない</small></h3><div class="unis"></div>' : p.unisons.length ? `<h3>発動ずみのユニゾン</h3>${p.unisons.map(f => item(FUSIONS[f].icon, FUSIONS[f].name, FUSIONS[f].text, 'used')).join('')}` : ''}`;
   const box = e.querySelector('.unis');
   if (box) for (const u of unisonsOf(s, ME)) {

@@ -6,16 +6,17 @@ import { COLORS } from '../three/snowman';
 
 let num: HTMLElement, unit: HTMLElement, ring: HTMLElement, whole = 0;
 const pop = (e: HTMLElement, cls: string) => { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
-export async function rollHours(hours: number[], from: number) {
+/** pace は、合計では何倍に数えるか（ダブルカウント） */
+export async function rollHours(hours: number[], from: number, pace: number[]) {
   const box = $('hours');
-  whole = hours.reduce((a, b) => a + b, 0);
+  whole = hours.reduce((n, h, i) => n + h * pace[i], 0);
   box.innerHTML = '<div class="sum"><div class="ring"><b>0</b><small>時間</small></div><p></p></div>';
   box.className = 'on';
   const sum = box.querySelector<HTMLElement>('.sum')!, eq = box.querySelector<HTMLElement>('p')!;
   num = box.querySelector('b')!;
   unit = box.querySelector('small')!;
   ring = box.querySelector('.ring')!;
-  const dice = hours.map((_, i) => { const d = document.createElement('div'); d.className = 'die'; d.style.setProperty('--c', COLORS[i]); d.innerHTML = '<b>?</b>'; box.append(d); return d; }),
+  const dice = hours.map((_, i) => { const d = document.createElement('div'); d.className = pace[i] > 1 ? 'die twice' : 'die'; d.style.setProperty('--c', COLORS[i]); d.innerHTML = '<b>?</b>'; box.append(d); return d; }),
     all = () => spread(
       hours.map((_, i) => { const m = G.men[i]; if (!G.st.men[i].size) { /* 太陽になった人は、まだ居場所を明かさないので、一覧から出す */ const r = $('players').querySelector(`[data-id="${i}"]`)!.getBoundingClientRect(); return innerWidth < 600 ? { x: r.left + r.width / 2, y: r.bottom + 30 } : { x: r.right + 38, y: r.top + r.height / 2 }; } const p = m.root.position.clone(); p.y += m.flat ? 0.75 : 1.28 * m.k + 0.42; const q = world.screen(p); return { x: q.x, y: q.y }; }),
       innerWidth < 600 ? 50 : 64, innerWidth < 600 ? 50 : 64
@@ -47,11 +48,11 @@ export async function rollHours(hours: number[], from: number) {
       230, v => put(dice[i], a.x + (cx - a.x) * v, a.y + (cy - a.y) * v - Math.sin(v * Math.PI) * 46, 1.1 - 0.35 * v, v * 200), inCubic
     );
     dice[i].remove();
-    acc += hours[i];
+    acc += hours[i] * pace[i];
     num.textContent = String(acc);
     pop(ring, 'hit');
     sfx.add(i);
-    eq.insertAdjacentHTML('beforeend', `${i ? '<i>＋</i>' : ''}<span style="--c:${COLORS[i]}">${hours[i]}</span>`);
+    eq.insertAdjacentHTML('beforeend', `${i ? '<i>＋</i>' : ''}<span style="--c:${COLORS[i]}">${hours[i]}${pace[i] > 1 ? `×${pace[i]}` : ''}</span>`);
     await clock.wait(70);
   }
   // 3. 合計が決まる。ゴールに旗が立つ

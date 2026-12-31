@@ -6,10 +6,10 @@ import { startErrorOf } from '../src/core/room';
 import { viewFor } from '../src/core/view';
 import { normalizeView, parseAction } from '../src/net/protocol';
 import { sanitizeAbility, sanitizePlan } from '../src/modes/snow/actions';
-import { cellAt, DIRS, judge, newGame, openCells, places, resolve, take, type Plan, type State } from '../src/modes/snow/engine';
+import { bodyOf, cellAt, DIRS, guess, judge, newGame, openCells, paceOf, places, resolve, spent, take, wrap, type Outcome, type Plan, type Size, type State } from '../src/modes/snow/engine';
 import { cardsLeft, pickerOf, type SnowState } from '../src/modes/snow/rules';
 import { SHADE } from '../src/modes/snow/shade';
-import { ABILITY_IDS } from '../src/modes/snow/skills';
+import { ABILITY_IDS, ONCE, type Ability } from '../src/modes/snow/skills';
 import { harmless, unisonsOf } from '../src/modes/snow/view';
 import { play } from '../scripts/snow/play';
 import { autoAnswer } from '../snow/src/auto';
@@ -98,6 +98,122 @@ describe('雪だるまの日かげ取り：1ラウンド', () => {
     for (const n of [5, 6]) for (let i = 0; i < 12; i++) {
       const { st } = play(seeded(n * 100 + i), n, i % 2 === 0);
       expect(st.men).toHaveLength(n);
+    }
+  }, 30_000); // 24試合ぶん回すので、混んでいる機械では、決まりの5秒を超えることがある
+});
+
+describe('雪だるまの日かげ取り：スキル', () => {
+  const at = (a: number, b: number) => Math.hypot(SHADE.cells[a][0] - SHADE.cells[b][0], SHADE.cells[a][1] - SHADE.cells[b][1]);
+  interface Setup { got?: Record<number, Ability[]>; size?: Record<number, Size>; hours?: number[]; pair?: boolean; edit?: (s: State) => void }
+  /** 太陽が止まったとき、want のとおり日なた（☀）・日かげ（☂）になるマスへ全員を立たせて、1ラウンド回す。pair なら、0番と1番はとなりどうし（ほかは離す） */
+  function play1(want: string, { got = {}, size = {}, hours = [], pair = false, edit }: Setup = {}) {
+    const n = [...want].length, lit = [...want].map(c => c === '☀');
+    let s = game(n);
+    for (const [id, list] of Object.entries(got)) for (const a of list) s = take(s, Number(id), a, SHADE, seeded(1)).state;
+    s.men.forEach(m => { m.size = size[m.id] ?? 4; if (!m.size) m.cell = -1; });
+    edit?.(s);
+    const hs = s.men.map((_, i) => hours[i] ?? 2), dir = wrap(s.dir + hs.reduce((a, h, i) => a + h * paceOf(s.men[i]), 0)), cells: number[] = [];
+    const fits = () => {
+      const men = s.men.map((m, i) => (i < cells.length ? { ...m, cell: cells[i] } : { ...m, size: 0 as Size, cell: -1 })), st = { ...s, dir, men };
+      return cells.every((_, i) => !men[i].size || judge(SHADE, st, men[i], null).safe === !lit[i]);
+    };
+    const put = (i: number): boolean => i === n || (s.men[i].size ? openCells(s, SHADE) : [-1]).some(c => {
+      if (c >= 0 && cells.some((q, k) => q >= 0 && (pair && i === 1 && k === 0 ? at(q, c) !== 1 : at(q, c) < 1.9))) return false;
+      cells.push(c);
+      if (fits() && put(i + 1)) return true;
+      cells.pop();
+      return false;
+    });
+    if (!put(0)) throw new Error('条件に合う立ち方がない');
+    const r = resolve(s, cells.map((c, i) => plan(c, hs[i])), SHADE, seeded(1)), out = (r.steps.find(x => x.t === 'judge') as { out: Outcome[] }).out;
+    return { s, r, out, cells };
+  }
+  const summer = (s: State) => { s.fields.push({ kind: 'summer', owner: s.men.length - 1, left: 3, big: false }); };
+
+  it('アイスアーマー：ダメージが増えていても、減るライフは1まで。押されても動かない', () => {
+    const a = play1('☀☀☂☂', { got: { 0: ['armor'] }, edit: summer });
+    expect(a.r.state.men.map(m => m.size)).toEqual([3, 2, 4, 4]);
+    expect(a.out[0].by).toBe('armor');
+    const b = play1('☂☂☂☂', { got: { 0: ['sumo'], 1: ['armor'] }, pair: true });
+    expect(b.r.steps.filter(x => x.t === 'firm')).toEqual([{ t: 'firm', by: 0, id: 1 }]);
+    expect(b.r.state.men[1].cell).toBe(b.cells[1]);
+  });
+  it('ミラーコート：溶けると、となりの助かった人も溶ける。だれもいなければ、回数は減らない', () => {
+    const a = play1('☀☂☂☂', { got: { 0: ['mirror'] }, pair: true });
+    expect(a.out.map(o => [o.fall != null, o.mirror])).toEqual([[true, null], [true, 0], [false, null], [false, null]]);
+    expect(a.r.state.men.map(m => m.size)).toEqual([3, 3, 4, 4]);
+    expect(a.r.state.men.map(m => m.safe)).toEqual([0, 0, 1, 1]);
+    expect(a.r.state.men[0].mirror).toBe(1);
+    const b = play1('☀☂☂☂', { got: { 0: ['mirror'] } });
+    expect(b.r.state.men.map(m => m.size)).toEqual([3, 4, 4, 4]);
+    expect(b.r.state.men[0].mirror).toBe(2);
+    // はね返った光も、帽子が身代わりになる
+    const c = play1('☀☂☂☂', { got: { 0: ['mirror'], 1: ['hat'] }, pair: true });
+    expect(c.out[1]).toMatchObject({ ward: 'hat', fall: null, after: 4 });
+  });
+  it('コンパクトボディ：影の判定は、いつもいちばん小さい体。同じマスの取り合いにも残る', () => {
+    const s = take(game(), 0, 'small', SHADE, seeded(1)).state, c = openCells(s, SHADE)[0];
+    expect(bodyOf(s.men[0])).toBe(1);
+    s.men[1].size = 2;
+    const r = resolve(s, s.men.map(() => plan(c)), SHADE, seeded(2));
+    expect(r.steps.filter(x => x.t === 'bounce').map(x => (x as { id: number }).id).sort()).toEqual([1, 2, 3, 4]);
+  });
+  it('リカバリーフロスト：溶けた次のラウンドだけ、日なたでも溶けない', () => {
+    const a = play1('☀☂☂☂', { got: { 0: ['recover'] } });
+    expect(a.r.state.men[0]).toMatchObject({ size: 3, frost: true });
+    const b = play1('☀☂☂☂', { got: { 0: ['recover'] }, size: { 0: 3 }, edit: s => { s.men[0].frost = true; } });
+    expect(b.out[0]).toMatchObject({ safe: false, ward: 'recover', fall: null });
+    expect(b.r.state.men[0]).toMatchObject({ size: 3, frost: false, safe: 0 });
+  });
+  it('フェニックス：太陽になったら、だれも溶かせなくても、ライフ2で1回だけ戻る', () => {
+    const a = play1('☂☂☂☂', { got: { 0: ['phoenix'] }, size: { 0: 0 } });
+    expect(a.out[0]).toMatchObject({ back: 'phoenix', hits: [], after: 2 });
+    expect(a.r.state.men[0]).toMatchObject({ size: 2, phoenix: 0 });
+    expect(a.r.state.men[0].cell).toBeGreaterThanOrEqual(0);
+    expect(play1('☂☂☂☂', { size: { 0: 0 } }).r.state.men[0].size).toBe(0);
+  });
+  it('ダブルカウント：取るとライフ+1。出した時間が2倍になり、合計の見積もりも変わる', () => {
+    const s = game(); s.men[0].size = 2;
+    const t = take(s, 0, 'double', SHADE, seeded(1)).state, open = openCells(t, SHADE);
+    expect(t.men[0].size).toBe(3);
+    expect(guess(s.men)).toMatchObject({ lo: 5, hi: 15 });
+    expect(guess(t.men)).toMatchObject({ lo: 6, hi: 18 });
+    expect(resolve(t, t.men.map((_, i) => plan(open[i], i ? 1 : 3)), SHADE, seeded(1)).steps.find(x => x.t === 'sun')).toMatchObject({ total: 10 });
+  });
+  it('ラッキーナンバー：合計が3の倍数のときだけ、ライフ+1（溶けた人は、残っていれば）', () => {
+    const go = (last: number, size = 2 as Size, want = '☂☂☂☂') => play1(want, { got: { 0: ['lucky'] }, size: { 0: size }, hours: [2, 2, 2, last] }).r.state.men[0].size;
+    expect(go(3)).toBe(3);
+    expect(go(2)).toBe(2);
+    expect(go(3, 2, '☀☂☂☂')).toBe(2);
+    expect(go(3, 1, '☀☂☂☂')).toBe(0);
+  });
+  it('ハイローラー：助かればライフ+1、溶けると2減る。3ラウンドで終わる', () => {
+    const a = play1('☂☂☂☂', { got: { 0: ['roller'] }, size: { 0: 2 } });
+    expect(a.r.state.men[0]).toMatchObject({ size: 3, roller: 2 });
+    const b = play1('☀☂☂☂', { got: { 0: ['roller'] }, edit: s => { s.men[0].roller = 1; } });
+    expect(b.r.state.men[0]).toMatchObject({ size: 2, roller: 0 });
+    expect(spent(b.r.state.men[0])).toEqual(['roller']);
+  });
+  it('ヒートドレイン：2人以上が溶けて、自分が助かったときだけ、ライフ+1', () => {
+    const go = (want: string) => play1(want, { got: { 0: ['drain'] }, size: { 0: 2 } }).r.state.men[0].size;
+    expect(go('☂☀☀☂')).toBe(3);
+    expect(go('☂☀☂☂')).toBe(2);
+    expect(go('☀☀☀☂')).toBe(1);
+  });
+  it('ミステリーギフト：ちがうスキルが2つ入っている。ギフトと、もう持っている1つで足りるものは出ない', () => {
+    for (let i = 0; i < 60; i++) {
+      const had = take(game(), 0, 'parasol', SHADE, seeded(i)).state, { state, taken } = take(had, 0, 'gift', SHADE, seeded(i));
+      expect(new Set(taken.inside).size).toBe(2);
+      expect(taken.inside).not.toContain('gift');
+      expect(taken.inside).not.toContain('parasol');
+      expect(state.men[0].got).toEqual(['parasol', 'gift', ...taken.inside]);
+    }
+  });
+  it('1つで足りるスキルを2つ目に取ると、スノーチャージに変わる', () => {
+    for (const a of ONCE) {
+      const s = game(); s.men[0].size = 2;
+      const one = take(s, 0, a, SHADE, seeded(1)).state;
+      expect(take(one, 0, a, SHADE, seeded(1)).taken).toMatchObject({ as: 'heal', before: one.men[0].size, after: one.men[0].size + 1 });
     }
   });
 });
@@ -260,9 +376,9 @@ describe('雪だるまの日かげ取り：見せる情報と、届いた値の�
   });
   it('ユニゾンの「いま発動できる」は、2つそろったときだけ', () => {
     let s: State = game();
-    s = take(s, 0, 'parasol', SHADE).state;
+    s = take(s, 0, 'parasol', SHADE, seeded(1)).state;
     expect(unisonsOf(s, 0).find(u => u.id === 'igloo')).toMatchObject({ state: 'almost', missing: ['freeze'] });
-    s = take(s, 0, 'freeze', SHADE).state;
+    s = take(s, 0, 'freeze', SHADE, seeded(1)).state;
     expect(unisonsOf(s, 0)[0]).toMatchObject({ id: 'igloo', state: 'ready' });
   });
   it('広場に渡す文字の記号は、全角にする（広場は HTML を文字で組み立てるため）', () => {

@@ -7,6 +7,16 @@ export const ABILITIES = {
   swap: { icon: '🔄', name: 'シャドウスワップ', text: '日なたで止まったら、近くの影の人と場所を入れ替わる（1回）', kind: 'self' },
   clock: { icon: '⏰', name: 'タイムハック', text: '進める時間を0〜5から選べる。止まる瞬間、あなたに都合のいい方へ1時間ずれる', kind: 'self' },
   sumo: { icon: '💥', name: 'スノータックル', text: '着地すると、となりの人を1マス押し出す。その人が溶けたら、ライフを1うばう', kind: 'self' },
+  armor: { icon: '🧥', name: 'アイスアーマー', text: '1回に減るライフは1まで。重いので、押されても、すべる氷でも、動かない', kind: 'self' },
+  mirror: { icon: '🪞', name: 'ミラーコート', text: 'あなたが溶けると、まわりの助かった人にも光をはね返して溶かす（2回まで）', kind: 'self' },
+  small: { icon: '🤏', name: 'コンパクトボディ', text: '体がいちばん小さくなる。低い影に隠れられ、同じマスの取り合いにも強い', kind: 'self' },
+  recover: { icon: '🥶', name: 'リカバリーフロスト', text: '溶けた次のラウンドは、日なたでも溶けない', kind: 'self' },
+  phoenix: { icon: '🐦', name: 'フェニックス', text: '太陽になっても、次のラウンドの終わりにライフ2で戻る（1回）', kind: 'self' },
+  double: { icon: '⏩', name: 'ダブルカウント', text: 'ライフ+1。このあとずっと、あなたが出した時間は、合計では2倍になる', kind: 'self' },
+  lucky: { icon: '🎰', name: 'ラッキーナンバー', text: '全員の合計が3の倍数なら、ライフ+1', kind: 'self' },
+  roller: { icon: '🎲', name: 'ハイローラー', text: '3ラウンド、影で助かればライフ+1。溶けると、ダメージが1増える', kind: 'self' },
+  drain: { icon: '🧛', name: 'ヒートドレイン', text: '2人以上が溶けたとき、自分が影で助かっていれば、ライフ+1', kind: 'self' },
+  gift: { icon: '🎁', name: 'ミステリーギフト', text: '中身はおたのしみ。ランダムなスキルを2つもらう', kind: 'self' },
   house: { icon: '🏠', name: 'ホームガード', text: '日なたで止まったら、建物が1マス跳んできて、あなたをかばう（次のラウンドは休み）', kind: 'town' },
   tree: { icon: '🎄', name: 'ギガツリー', text: '近くの木が2本、塔の高さまで伸びる。巨大な木の影で助かると、ライフ+1', kind: 'town' },
   move: { icon: '🏗️', name: 'タウンシャッフル', text: '2ラウンド、太陽が止まった瞬間に町が全部引っこす。時計塔は、あなたをかばう', kind: 'field' },
@@ -32,7 +42,7 @@ export const FUSIONS = {
 export type Fusion = keyof typeof FUSIONS;
 export const FUSION_IDS = Object.keys(FUSIONS) as Fusion[];
 /** 1人が1つ持てば足りるもの（2つ目は、ライフ+1に変わる） */
-export const ONCE: readonly Ability[] = ['parasol', 'freeze', 'clock', 'sumo', 'house'];
+export const ONCE: readonly Ability[] = ['parasol', 'freeze', 'clock', 'sumo', 'house', 'armor', 'small', 'recover', 'double', 'lucky', 'drain'];
 export const FIELD_KINDS = ['ice', 'move', 'twin', 'summer', 'glare', 'beam'] as const;
 export type FieldKind = typeof FIELD_KINDS[number];
 /** そのスキルを足すと、発動できるようになるユニゾン。なければ null */

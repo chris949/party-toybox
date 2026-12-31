@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { SnowView } from '../../src/modes/snow/view';
 import { toParent } from './link';
 import { hush, setVolume, unlock } from './sfx';
-import { $, at, busy, clock, focus, G, ME, setMe, shade, sizeK, spread, talk, world } from './stage';
+import { $, at, busy, clock, focus, G, ME, setMe, shade, sizeOf, spread, talk, world } from './stage';
 import { COLORS, makeHat, Snowman } from './three/snowman';
 import { closeDraft, openDraft, showTake } from './screens/draft';
 import { closePlan, dragSun, openPlan, pickTile } from './screens/plan';
@@ -17,7 +17,7 @@ function setup() {
   busy.clear(); G.armed.clear(); G.cards = []; makeTags(G.st);
   G.men = G.st.men.map(m => {
     const s = new Snowman(m.id, COLORS[m.id], clock, world.fx);
-    s.k = sizeK(m.size);
+    s.k = sizeOf(m.id, m.size);
     if (m.size) s.root.position.copy(at(m.cell)); else s.root.visible = false;
     s.rest();
     world.scene.add(s.root);

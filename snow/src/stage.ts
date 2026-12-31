@@ -1,6 +1,6 @@
 // 画面どうしが一緒に使うもの：広場・時計・いまの状態・セリフ・カメラ
 import * as THREE from 'three';
-import type { State } from '../../src/modes/snow/engine';
+import { bodyOf, type Size, type State } from '../../src/modes/snow/engine';
 import { SHADE } from '../../src/modes/snow/shade';
 import type { Ability, Fusion } from '../../src/modes/snow/skills';
 import type { SnowView } from '../../src/modes/snow/view';
@@ -22,6 +22,8 @@ export const G = {
 export const rnd = Math.random, one = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
 export const sizeK = (n: number) => shade.scale[Math.max(0, n - 1)], at = (cell: number) => toWorld(shade.cells[cell]),
   name = (id: number) => G.st.men[id].name;
+/** その人の、ライフが n のときの見た目の大きさ（コンパクトボディの持ち主は、いつもいちばん小さい） */
+export const sizeOf = (id: number, n: number) => sizeK(bodyOf({ ...G.st.men[id], size: n as Size }));
 export const busy = new Set<Snowman>();
 /** 演出中は、待ち姿の動きを止める */
 export const acting = async <T,>(m: Snowman, p: () => Promise<T>) => { busy.add(m); try { return await p(); } finally { busy.delete(m); m.rest(); } };

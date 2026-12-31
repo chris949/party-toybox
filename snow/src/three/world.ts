@@ -495,6 +495,18 @@ export class World {
     g.show = 0;
     g.root.visible = false;
   }
+  /** ミラーコート：はね返った光の筋が、相手まで走る */
+  async ray(from: THREE.Vector3, to: THREE.Vector3) {
+    const d = to.clone().sub(from), L = d.length(), q = new THREE.MeshBasicMaterial({ color: '#ffe9a0', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      k = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 10, 1, true).translate(0, 0.5, 0), q);
+    k.position.copy(from); k.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); k.renderOrder = 6;
+    this.scene.add(k);
+    sfx.laser();
+    await this.clock.tween(130, v => { k.scale.set(1, Math.max(0.01, L * v), 1); });
+    this.ember.burst(to, 16, 2.4, 0.045); this.trauma = Math.min(1, this.trauma + 0.4);
+    await this.clock.tween(420, v => { const w = 1.6 - 1.55 * v; k.scale.set(w, L, w); q.opacity = 0.95 * (1 - v); });
+    this.scene.remove(k); k.geometry.dispose(); q.dispose();
+  }
   /** 太陽から、雪だるまの所へ降りる（そのあと Snowman が凍り直す） */
   async descend(id: number, to: THREE.Vector3) {
     const g = this.ghosts[id], a = g.root.position.clone();

@@ -33,7 +33,9 @@ const G = {
 // 手で丸めたような、少しでこぼこした玉
 const lumpy = (() => { const g = new THREE.SphereGeometry(1, 24, 16), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), k = 1 + 0.022 * (Math.sin(v.x * 5 + 1) + Math.sin(v.y * 6 + 2) + Math.sin(v.z * 5.5 + 4)); p.setXYZ(i, v.x * k, v.y * k * 0.95, v.z * k); } g.computeVertexNormals(); return g; })();
 const SNOW = toyMat('#f8fbff', true), COAL = toyMat('#20242c'), CARROT = toyMat('#f0803a'), TWIG = toyMat('#6b4a30'), IRON = toyMat('#8b93a3'),
-  CREAM = toyMat('#fff4e4'), STRAW = toyMat('#e8c27a'), NAVY = toyMat('#2a2f5e');
+  CREAM = toyMat('#fff4e4'), ICE = toyMat('#7cc4f2', true), GLASS = toyMat('#e6f7ff', true), FLAME = toyMat('#ff5a2e'), FLAME2 = toyMat('#ffb02e'), STRAW = toyMat('#e8c27a'), NAVY = toyMat('#2a2f5e');
+/** 凍った体を包む、すきとおった氷 */
+const FROST = new THREE.MeshLambertMaterial({ color: '#a8dcff', emissive: '#3f7fb8', emissiveIntensity: 0.35, transparent: true, opacity: 0.42, depthWrite: false });
 /** 火の粉と煙の材質 */
 export const EMBER = new THREE.MeshBasicMaterial({ color: '#ff8a1e', toneMapped: false }),
   SMOKE = new THREE.MeshBasicMaterial({ color: '#4a4152', transparent: true, opacity: 0.5, depthWrite: false });
@@ -94,7 +96,7 @@ export class Snowman {
   k = 1;
   /** ライフが0になった瞬間：帽子の下から目だけ見える水たまり。このあと太陽になって昇る */
   flat = false;
-  private gear: Record<'hat' | 'parasol' | 'sumo' | 'igloo', THREE.Group>;
+  private gear: Record<'hat' | 'parasol' | 'sumo' | 'igloo' | 'armor' | 'mirror' | 'phoenix' | 'frost', THREE.Group>;
   private eyes: THREE.Mesh[] = []; private mouth: THREE.Mesh; private seed = Math.random() * 9; private hatTilt: number;
   constructor(public id: number, public color: string, private clock: Clock, private fx: Particles) {
     this.low = mesh(lumpy, SNOW, [0.31, 0.29, 0.31], [0, 0.265, 0]);
@@ -130,9 +132,9 @@ export class Snowman {
     this.puddle.position.y = 0.006;
     this.puddle.scale.setScalar(0.001);
     this.puddle.renderOrder = 1;
-    // スキルの持ち物：デコイハット（重ねた麦わら帽子）・サンシェード・まわし・アイスドーム
-    const G4 = () => { const g = new THREE.Group(); g.visible = false; return g; }, hat = G4(), parasol = G4(), sumo = G4(), igloo = G4();
-    this.gear = { hat, parasol, sumo, igloo };
+    // スキルの持ち物：デコイハット（重ねた麦わら帽子）・サンシェード・まわし・アイスドーム・氷のよろい・鏡・火の鳥の羽・凍った体
+    const G4 = () => { const g = new THREE.Group(); g.visible = false; return g; }, hat = G4(), parasol = G4(), sumo = G4(), igloo = G4(), armor = G4(), mirror = G4(), phoenix = G4(), frost = G4();
+    this.gear = { hat, parasol, sumo, igloo, armor, mirror, phoenix, frost };
     hat.add(
       mesh(G.cyl, STRAW, [0.27, 0.022, 0.27]), mesh(G.ball, STRAW, [0.16, 0.13, 0.16], [0, 0.03, 0]),
       mesh(G.cyl, toyMat('#d8434e'), [0.163, 0.035, 0.163], [0, 0.03, 0])
@@ -157,7 +159,16 @@ export class Snowman {
     dome.scale.set(0.47, 0.98, 0.47);
     dome.position.z = -0.06;
     igloo.add(dome);
-    this.body.add(parasol, sumo, igloo);
+    armor.add(mesh(G.torus, ICE, [0.29, 0.29, 0.4], [0, 0.33, 0]), ...[-1, 1].map(s => mesh(G.ball, ICE, [0.115, 0.085, 0.13], [s * 0.225, 0.49, 0])));
+    armor.children[0].rotation.x = Math.PI / 2;
+    mirror.add(mesh(G.cyl, GLASS, [0.13, 0.02, 0.13]), mesh(G.torus, STRAW, [0.135, 0.135, 0.07]), mesh(G.cyl, STRAW, [0.018, 0.16, 0.018], [0, 0, 0.21]));
+    mirror.children[1].rotation.x = mirror.children[2].rotation.x = Math.PI / 2;
+    mirror.position.set(-0.4, 0.52, 0.16);
+    mirror.rotation.x = Math.PI / 2;
+    phoenix.add(...[-0.55, 0, 0.55].map((r, i) => { const f = mesh(G.cone, i === 1 ? FLAME : FLAME2, [0.05, i === 1 ? 0.4 : 0.3, 0.025], [Math.sin(-r) * 0.16, 0.2 + Math.cos(r) * 0.13, -0.17]); f.rotation.z = r; return f; }));
+    this.head.add(phoenix);
+    const cube = new THREE.Mesh(G.box, FROST); cube.scale.set(0.74, 1.02, 0.74); cube.position.y = 0.5; cube.renderOrder = 2; frost.add(cube);
+    this.body.add(parasol, sumo, igloo, armor, mirror, frost);
     this.root.add(this.puddle, this.body);
   }
   wear(m: Man) {
@@ -166,6 +177,10 @@ export class Snowman {
     this.gear.parasol.visible = g.includes('parasol') && !f.includes('igloo');
     this.gear.sumo.visible = g.includes('sumo');
     this.gear.igloo.visible = f.includes('igloo');
+    this.gear.armor.visible = g.includes('armor');
+    this.gear.mirror.visible = m.mirror > 0;
+    this.gear.phoenix.visible = m.phoenix > 0;
+    this.gear.frost.visible = m.frost;
     this.flat = false;
     this.root.visible = m.size > 0;
     this.rest();
@@ -197,9 +212,7 @@ export class Snowman {
     h.position.set(0, 0.47, 0);
     h.rotation.set(0, 0, 0.14);
     h.scale.setScalar(1);
-    this.gear.parasol.scale.setScalar(1);
-    this.gear.sumo.scale.setScalar(1);
-    this.gear.igloo.scale.setScalar(1);
+    for (const g of Object.values(this.gear)) if (g !== h) g.scale.setScalar(this.flat ? 0.001 : 1);
     if (this.flat) {
       this.low.visible = this.ball.visible = this.buttons.visible = this.scarf.visible = false;
       this.arms.forEach(a => { a.visible = false; });
@@ -207,9 +220,6 @@ export class Snowman {
       this.hat.position.y = 0.1;
       h.position.y = 0.4;
       this.puddle.scale.setScalar(0.36);
-      this.gear.parasol.scale.setScalar(0.001);
-      this.gear.sumo.scale.setScalar(0.001);
-      this.gear.igloo.scale.setScalar(0.001);
     }
   }
   /** 何もしていないときの、小さな息づかい */
@@ -311,6 +321,15 @@ export class Snowman {
     await this.clock.tween(480, v => { this.body.scale.set(next * v, next * v * (1.7 - 0.7 * Math.min(1, v)), next * v); }, outBack);
     this.rest();
     this.mood('normal');
+  }
+  /** びくともしない（押されたのに動かない・凍っていて溶けない） */
+  async firm() {
+    sfx.freeze();
+    this.mood('calm');
+    this.fx.burst(this.root.position, 12, 1.8, 0.045);
+    await this.clock.tween(460, v => { this.body.rotation.z = Math.sin(v * 26) * 0.09 * (1 - v); });
+    this.mood('normal');
+    this.rest();
   }
   /** デコイハットが、代わりに燃える */
   async hatSave(ember: Particles) {
