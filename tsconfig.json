@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "raid", "vite.config.ts"]
+  "include": ["src", "tests", "raid", "snow", "scripts", "vite.config.ts"]
 }

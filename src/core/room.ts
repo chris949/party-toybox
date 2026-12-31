@@ -236,7 +236,7 @@ export function reduce(state: RoomState, a: ActionFrom, ctx: Ctx): RoomState {
 
 export const nextTimer = (room: RoomState): Timer | null => room.game ? modeOf(room.game).nextTimer(room.game) : null;
 // CPU が動くモード
-export const BOT_MODES: readonly string[] = ['fate', 'haiku', 'bluff', 'bouquet', 'blend', 'bomb', 'relay', 'raid', 'raidvs'];
+export const BOT_MODES: readonly string[] = ['fate', 'haiku', 'bluff', 'bouquet', 'blend', 'bomb', 'relay', 'raid', 'raidvs', 'snow'];
 export const startErrorOf = (room: RoomState) =>
   room.players.some(p => p.bot) && !BOT_MODES.includes(room.gameMode)
     ? 'CPU は、このモードでは動きません。CPU を外すか、ティアリスト・セレクトファイブ以外のモードで遊んでください'

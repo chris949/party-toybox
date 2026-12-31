@@ -187,6 +187,10 @@ function applyVolumes() {
   if (playing?.howl) playing.howl.volume(effBgm());
 }
 
+// 音の設定が変わったときの知らせ先（枠の中の別ページが、同じ音量で鳴らすため）
+const watchers = new Set<() => void>();
+const notify = () => watchers.forEach(f => f());
+
 // ===== 外から使う =====
 export const Sound = {
   get mode() { return mode; },
@@ -200,13 +204,18 @@ export const Sound = {
     mode = mode === 'all' ? 'se' : mode === 'se' ? 'off' : 'all';
     saveSoundMode(mode);
     applyVolumes();
+    notify();
     return mode;
   },
   setVolume(kind: keyof Volumes, v: number) {
     vol = { ...vol, [kind]: Math.max(0, Math.min(1, v)) };
     saveVolumes(vol);
     applyVolumes();
+    notify();
   },
+  // 枠の中の別ページが使う、効果音の音量（消音なら0）。変わったら f を呼ぶ
+  get seLevel() { return mode === 'off' ? 0 : vol.se; },
+  watch(f: () => void) { watchers.add(f); return () => { watchers.delete(f); }; },
   // 別のページ（枠の中）が音を鳴らす間、こちらの BGM と効果音を止める
   setQuiet(on: boolean) { if (on === quiet) return; quiet = on; applyVolumes(); },
   setScene(s: Scene) { if (s === scene) return; Sound.setHurry(false); scene = s; startScene(); },

@@ -13,6 +13,8 @@ import type { RaidView } from '../modes/raid/view';
 import { sanitizeRaidAction } from '../modes/raid/actions';
 import type { RaidVsView } from '../modes/raidvs/view';
 import { sanitizeLook, sanitizeVsPlan } from '../modes/raidvs/actions';
+import type { SnowView } from '../modes/snow/view';
+import { sanitizeAbility, sanitizePlan } from '../modes/snow/actions';
 import { sanitizeStamps } from '../modes/relay/stamps';
 import { BOUQUET_ALL_HANDS, DEFAULT_BOUQUET_ALL_HAND, BOUQUET_HANDS, DEFAULT_BOUQUET_HAND, BOUQUET_GOALS, BOUQUET_TIMES, DEFAULT_BOUQUET_TIME } from '../core/constants';
 import { DEFAULT_RELAY_TIME, RELAY_TEXT_MAX, RELAY_TIMES, BOMB_FUSES, BOMB_ROUNDS, DEFAULT_BOMB_FUSE, DEFAULT_BOMB_ROUNDS, BLEND_AMMOS, DEFAULT_BLEND_AMMO, BLEND_CROWDS, BLEND_TIMES, BLUFF_TIMES, DEFAULT_BLEND_CROWD, DEFAULT_BLEND_TIME, DEFAULT_BLUFF_TIME } from '../core/constants';
@@ -71,6 +73,9 @@ export function parseAction(m: any): Action | null {
     case 'vsBoss': { const look = sanitizeLook(m.look); return look === undefined ? null : { t: 'vsBoss', look }; }
     case 'vsPlan': { const plan = sanitizeVsPlan(m.plan); return plan ? { t: 'vsPlan', plan } : null; }
     case 'vsPeek': return Number.isInteger(m.target) && m.target >= 0 && m.target < 4 ? { t: 'vsPeek', target: m.target } : null;
+    case 'snowPlan': { const plan = sanitizePlan(m.plan); return Number.isInteger(m.seq) && plan ? { t: 'snowPlan', seq: m.seq, plan } : null; }
+    case 'snowTake': { const ability = sanitizeAbility(m.ability); return Number.isInteger(m.seq) && ability ? { t: 'snowTake', seq: m.seq, ability } : null; }
+    case 'snowSeen': return Number.isInteger(m.seq) ? { t: 'snowSeen', seq: m.seq } : null;
     case 'relayTime': return Number.isInteger(m.sec) ? { t: 'relayTime', sec: m.sec } : null;
     case 'relayDraw': return Number.isInteger(m.step) && Array.isArray(m.stamps) ? { t: 'relayDraw', step: m.step, stamps: sanitizeStamps(m.stamps) } : null;
     case 'relayGuess': return Number.isInteger(m.step) && typeof m.text === 'string' ? { t: 'relayGuess', step: m.step, text: m.text.slice(0, RELAY_TEXT_MAX * 2) } : null;
@@ -169,6 +174,8 @@ export function normalizeView(s: any): PlayerView {
     raid: s.raid && typeof s.raid.game === 'object' && Array.isArray(s.raid.game?.players) ? s.raid as RaidView : null,
     // ダイスレイドVS も、形だけ確かめてそのまま使う（ダイスレイドと同じ理由）
     raidvs: s.raidvs && typeof s.raidvs.game === 'object' && Array.isArray(s.raidvs.game?.heroes) && Array.isArray(s.raidvs.events) ? s.raidvs as RaidVsView : null,
+    // 雪だるまの日かげ取りも、形だけ確かめる（文字は、広場のページに渡すときに無害化する。modes/snow/view.ts の harmless）
+    snow: s.snow && Array.isArray(s.snow.game?.men) && Array.isArray(s.snow.game?.town) && Array.isArray(s.snow.waiting) ? s.snow as SnowView : null,
   };
 }
 
