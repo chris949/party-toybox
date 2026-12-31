@@ -103,6 +103,10 @@ export const alive = (st: State) => st.men.filter(m => m.size > 0);
 export const finished = (st: State) => st.round > st.rounds || alive(st).length <= 1;
 /** 順位：ライフ → 助かった回数 */
 export const ranking = (st: State) => [...st.men].sort((a, b) => b.size - a.size || b.safe - a.safe || a.id - b.id);
+/** 順位を付けた並び。ライフも助かった回数も同じなら、同じ順位にする（席の順では分けない） */
+export function places(st: State): { man: Man; rank: number }[] {
+  const r = ranking(st); return r.map(man => ({ man, rank: 1 + r.filter(o => o.size > man.size || (o.size === man.size && o.safe > man.safe)).length }));
+}
 /** 太陽がにらんでいる人（ターゲットロックの持ち主を除いた1位） */
 export function glared(st: State): number | null {
   const f = field(st, 'glare'); return f ? ranking(st).find(m => m.id !== f.owner)?.id ?? null : null;

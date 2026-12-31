@@ -39,7 +39,7 @@ export type PickMode = keyof typeof PICK_MODES;
 export const GAME_MODES = { tier: 'ティアリスト', five: 'セレクトファイブ', fate: '運命の二者択一', haiku: 'ハイカー575', bluff: 'ブラインドブラフ', bouquet: 'ワードブーケ', blend: 'まぎれろ！', bomb: '爆弾まわし', relay: 'スタンプ伝言', raid: 'ダイスレイド', raidvs: 'ダイスレイドVS', snow: '雪だるまの日かげ取り' } as const;
 export type GameMode = keyof typeof GAME_MODES;
 // まだ作っている途中のモード：ロビーの一覧・ホームのあそびかた・タイトル画面には出さない（動作確認の ?dev のときだけ、ロビーに出す）
-export const HIDDEN_MODES: readonly GameMode[] = ['raidvs', 'snow'];
+export const HIDDEN_MODES: readonly GameMode[] = ['raidvs'];
 export const PUBLIC_MODES = (Object.keys(GAME_MODES) as GameMode[]).filter(k => !HIDDEN_MODES.includes(k));
 
 // ホストだけが持つ部屋の状態
